@@ -30,7 +30,7 @@ export function priceOf(market: MarketData | undefined, code: string): RowPrice 
 
 /** 상세 화면의 "← " 링크 목적지. 들어온 화면의 주소(?from=)를 받되 같은 사이트 경로만 인정한다. */
 export function backTarget(from: string | undefined): { href: string; label: string } {
-  if (!from || !from.startsWith("/") || from.startsWith("//") || from.startsWith("/auth")) return { href: "/", label: "홈" };
+  if (!from || !from.startsWith("/") || from.startsWith("//") || from.includes("\\") || from.startsWith("/auth")) return { href: "/", label: "홈" };
   const path = from.split("?")[0];
   if (path.startsWith("/themes/")) {
     try {

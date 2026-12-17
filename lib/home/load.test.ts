@@ -16,6 +16,7 @@ describe("backTarget", () => {
   test("다른 사이트나 로그인 화면 주소는 홈으로 돌린다", () => {
     expect(backTarget("https://evil.example/x")).toEqual({ href: "/", label: "홈" });
     expect(backTarget("//evil.example")).toEqual({ href: "/", label: "홈" });
+    expect(backTarget("/\\evil.example")).toEqual({ href: "/", label: "홈" });
     expect(backTarget("/auth/login")).toEqual({ href: "/", label: "홈" });
     expect(backTarget("/themes/%E0%A4%A")).toEqual({ href: "/", label: "홈" });
   });

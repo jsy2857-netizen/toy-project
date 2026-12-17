@@ -2,7 +2,7 @@ import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 
 import { decideAccess } from '@/lib/access'
-import { normalizeInterestThemes } from '@/lib/interest-themes'
+import { MIN_INTEREST_THEMES, normalizeInterestThemes } from '@/lib/interest-themes'
 
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({
@@ -44,12 +44,13 @@ export async function updateSession(request: NextRequest) {
   // Every screen requires a signed-in user with at least three interest themes.
   let interestCount = 0
   if (user) {
-    const { data: profile } = await supabase
+    const { data: profile, error } = await supabase
       .from('profiles')
       .select('interest_themes')
       .eq('id', user.sub)
       .maybeSingle()
-    interestCount = normalizeInterestThemes(profile?.interest_themes).length
+    // A failed lookup says nothing about the interest themes, so do not send the user to the picker.
+    interestCount = error ? MIN_INTEREST_THEMES : normalizeInterestThemes(profile?.interest_themes).length
   }
 
   const { pathname, search } = request.nextUrl
