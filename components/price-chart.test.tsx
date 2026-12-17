@@ -1,89 +1,66 @@
-import { render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, test } from "vitest";
 
 import { PriceChart } from "./price-chart";
-import { StockPrice } from "./stock-price";
-import type { PriceSummary } from "@/lib/analysis/prices";
 
-const summary = (closes: number[]): PriceSummary => {
-  const points = closes.map((close, i) => ({ date: `2026-12-${String(i + 8).padStart(2, "0")}`, close }));
-  return {
-    points,
-    latestClose: closes.at(-1)!,
-    latestDate: points.at(-1)!.date,
-    changePct: ((closes.at(-1)! - closes[0]) / closes[0]) * 100,
-  };
-};
+const points = [
+  { date: "2026-12-08", close: 100000 },
+  { date: "2026-12-09", close: 102000 },
+  { date: "2026-12-10", close: 99000 },
+  { date: "2026-12-11", close: 104000 },
+  { date: "2026-12-12", close: 106000 },
+  { date: "2026-12-15", close: 105000 },
+  { date: "2026-12-16", close: 110000 },
+];
 
-describe("주가 흐름 차트", () => {
-  test("최근 종가와 7영업일 등락률, 시작·끝 날짜를 보여 준다", () => {
-    render(<PriceChart summary={summary([100, 102, 101, 105, 107, 110, 112])} />);
-    expect(screen.getByText("112원")).toBeInTheDocument();
-    expect(screen.getByText("7영업일 +12.00%")).toBeInTheDocument();
-    expect(screen.getByText("12.08")).toBeInTheDocument();
-    expect(screen.getByText("12.14")).toBeInTheDocument();
-    expect(screen.getByRole("img", { name: "최근 7영업일 종가 흐름" })).toBeInTheDocument();
+function hoverAt(percent: number) {
+  const area = screen.getByTestId("chart-area");
+  area.getBoundingClientRect = () => ({ left: 0, width: 200, top: 0, height: 200, right: 200, bottom: 200, x: 0, y: 0, toJSON() {} });
+  fireEvent.pointerMove(area, { clientX: (percent / 100) * 200 });
+}
+
+describe("PriceChart", () => {
+  test("처음에는 최신 종가와 첫날 대비 등락, 종가 기준일을 보여 준다", () => {
+    render(<PriceChart points={points} />);
+    expect(screen.getByTestId("chart-price")).toHaveTextContent("110,000원");
+    expect(screen.getByTestId("chart-change")).toHaveTextContent("+10,000원 (+10.00%)");
+    expect(screen.getByTestId("chart-when")).toHaveTextContent("최근 7영업일 · 2026.12.16 종가까지");
+    expect(screen.getByText("12월 8일")).toBeInTheDocument();
+    expect(screen.getByText("12월 16일")).toBeInTheDocument();
   });
 
-  test("천 단위 구분 기호를 붙인다", () => {
-    render(<PriceChart summary={summary([174000, 175000, 176000, 177000, 178000, 179000, 180000])} />);
-    expect(screen.getByText("180,000원")).toBeInTheDocument();
+  test("마지막 종가가 첫날보다 같거나 높으면 상승, 낮으면 하락이다", () => {
+    const { container, rerender } = render(<PriceChart points={points} />);
+    expect(container.firstElementChild).toHaveAttribute("data-trend", "rise");
+    rerender(<PriceChart points={points.map((p, i) => (i === 6 ? { ...p, close: 90000 } : p))} />);
+    expect(container.firstElementChild).toHaveAttribute("data-trend", "fall");
   });
 
-  test("상승은 상승 표시, 하락은 하락 표시로 구분한다", () => {
-    const { container, rerender } = render(<PriceChart summary={summary([100, 101, 102, 103, 104, 105, 110])} />);
-    expect(container.querySelector("[data-trend]")).toHaveAttribute("data-trend", "rise");
-    rerender(<PriceChart summary={summary([110, 108, 107, 105, 104, 102, 100])} />);
-    expect(container.querySelector("[data-trend]")).toHaveAttribute("data-trend", "fall");
-    expect(screen.getByText("7영업일 -9.09%")).toBeInTheDocument();
-  });
-});
-
-describe("종목 시세 영역", () => {
-  const fetchMock = vi.fn();
-  beforeEach(() => {
-    vi.stubGlobal("fetch", fetchMock);
-    vi.stubEnv("DATA_GO_KR_SERVICE_KEY", "key");
-  });
-  afterEach(() => {
-    fetchMock.mockReset();
-    vi.unstubAllGlobals();
-    vi.unstubAllEnvs();
+  test("금액 눈금이 딱 떨어지는 값으로 오른쪽에 보인다", () => {
+    const { container } = render(<PriceChart points={points} />);
+    const labels = [...container.querySelectorAll("[aria-hidden] span")].map((s) => Number((s.textContent ?? "").replaceAll(",", "")));
+    expect(labels.length).toBeGreaterThanOrEqual(3);
+    expect(labels.every((v) => v % 1000 === 0)).toBe(true);
   });
 
-  test("시세를 받지 못하면 차트 대신 안내 문구를 보여 준다", async () => {
-    fetchMock.mockResolvedValue(new Response("{}", { status: 500 }));
-    render(await StockPrice({ code: "005930" }));
-    expect(screen.getByText("시세를 불러오지 못했습니다")).toBeInTheDocument();
-    expect(screen.queryByRole("img", { name: /종가 흐름/ })).not.toBeInTheDocument();
+  test("마우스를 올리면 가장 가까운 날 종가와 첫날 대비 값으로 바뀌고 떼면 돌아온다", () => {
+    render(<PriceChart points={points} />);
+    hoverAt(100 / 3); // 세 번째 날(12월 10일 근처)
+    expect(screen.getByTestId("chart-price")).toHaveTextContent("99,000원");
+    expect(screen.getByTestId("chart-change")).toHaveTextContent("-1,000원 (-1.00%)");
+    expect(screen.getByTestId("chart-when")).toHaveTextContent("12월 10일 종가 · 12월 8일 대비");
+    expect(screen.getByTestId("chart-vline")).toBeInTheDocument();
+    expect(screen.getByTestId("chart-dot")).toBeInTheDocument();
+
+    fireEvent.pointerLeave(screen.getByTestId("chart-area"));
+    expect(screen.getByTestId("chart-price")).toHaveTextContent("110,000원");
+    expect(screen.queryByTestId("chart-vline")).not.toBeInTheDocument();
   });
 
-  test("시세 조회가 실패하면 원인을 서버 로그에 남기되 서비스 키는 남기지 않는다", async () => {
-    const error = vi.spyOn(console, "error").mockImplementation(() => {});
-    fetchMock.mockResolvedValue(new Response("{}", { status: 403 }));
-    render(await StockPrice({ code: "005930" }));
-    const logged = error.mock.calls.flat().join(" ");
-    expect(logged).toContain("005930");
-    expect(logged).toContain("HTTP 403");
-    expect(logged).not.toContain("key");
-    error.mockRestore();
-  });
-
-  test("시세를 받으면 차트를 보여 준다", async () => {
-    const items = Array.from({ length: 7 }, (_, i) => ({
-      basDt: `202612${String(i + 8).padStart(2, "0")}`,
-      clpr: String(1000 + i * 10),
-      srtnCd: "005930",
-      itmsNm: "삼성전자",
-      mrktCtg: "KOSPI",
-    }));
-    fetchMock.mockResolvedValue(
-      new Response(
-        JSON.stringify({ response: { header: { resultCode: "00" }, body: { items: { item: items } } } })
-      )
-    );
-    render(await StockPrice({ code: "005930" }));
-    expect(screen.getByRole("img", { name: "최근 7영업일 종가 흐름" })).toBeInTheDocument();
-    expect(screen.getByText("1,060원")).toBeInTheDocument();
+  test("첫날을 가리키면 기준일이 보인다", () => {
+    render(<PriceChart points={points} />);
+    hoverAt(0);
+    expect(screen.getByTestId("chart-change")).toHaveTextContent("기준일");
+    expect(screen.getByTestId("chart-when")).toHaveTextContent("12월 8일 종가");
   });
 });

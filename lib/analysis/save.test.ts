@@ -33,7 +33,10 @@ const draft = (): AnalysisDraft => ({
   })),
 });
 
+const themeStocks = Object.fromEntries(names.map((n) => [n, [1, 2, 3].map((i) => stock(i).code)]));
+
 const deps = () => ({
+  getThemeStocks: vi.fn(async () => themeStocks),
   hasAnalysis: vi.fn(async () => false),
   verifyStock: vi.fn(async () => undefined),
   save: vi.fn<(payload: unknown) => Promise<string>>(async () => "analysis-id"),
@@ -54,6 +57,15 @@ describe("분석 절차의 저장 단계", () => {
     bad.themes[0].articles = [article(999)];
     const result = await saveAnalysis({ targetDate: "2026-12-17", period, draft: bad, collected, ...d });
     expect(result.status).toBe("invalid");
+    expect(d.save).not.toHaveBeenCalled();
+  });
+
+  test("관련 종목이 그 테마의 테마 종목 밖이면 저장하지 않는다", async () => {
+    const d = deps();
+    d.getThemeStocks.mockResolvedValue({ ...themeStocks, 방산: [] });
+    const result = await saveAnalysis({ targetDate: "2026-12-17", period, draft: draft(), collected, ...d });
+    expect(result.status).toBe("invalid");
+    expect(JSON.stringify(result)).toContain("테마 종목");
     expect(d.save).not.toHaveBeenCalled();
   });
 

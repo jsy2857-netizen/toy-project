@@ -45,3 +45,27 @@ export async function saveAnalysisRow(payload: unknown): Promise<string> {
     unlinkSync(file);
   }
 }
+
+/** 테마 이름 → 그 테마의 테마 종목 코드들. 분석 저장 단계가 관련 종목을 검증할 때 쓴다. */
+export async function getThemeStockCodes(): Promise<Record<string, string[]>> {
+  const rows = parseRows(runCli(["--read-only", "select theme_name, code from public.theme_stocks"]));
+  const result: Record<string, string[]> = {};
+  for (const row of rows) (result[String(row.theme_name)] ??= []).push(String(row.code));
+  return result;
+}
+
+/** public.save_theme_stocks(payload)를 한 트랜잭션으로 호출하고 저장한 종목 수를 돌려준다. */
+export async function saveThemeStocksRow(payload: unknown): Promise<number> {
+  const json = JSON.stringify(payload);
+  let tag = "payload";
+  while (json.includes(`$${tag}$`)) tag += "x";
+  mkdirSync(".analysis", { recursive: true });
+  const file = ".analysis/save-theme-stocks.sql";
+  writeFileSync(file, `select public.save_theme_stocks($${tag}$${json}$${tag}$::jsonb) as saved;`);
+  try {
+    const rows = parseRows(runCli(["--yes", "--file", file]));
+    return Number(rows[0]?.saved);
+  } finally {
+    unlinkSync(file);
+  }
+}

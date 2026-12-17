@@ -3,25 +3,14 @@
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
+import { Panel } from '@/components/panel'
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
+import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { createClient } from '@/lib/supabase/client'
 
-export function ProfileForm({
-  email,
-  displayName,
-}: {
-  email: string
-  displayName: string
-}) {
+export function ProfileForm({ email, displayName }: { email: string; displayName: string }) {
   const [name, setName] = useState(displayName)
   const [message, setMessage] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -38,53 +27,51 @@ export function ProfileForm({
     const { data: claims } = await supabase.auth.getClaims()
     const userId = claims?.claims.sub
     if (!userId) {
-      setError('Not signed in')
+      setError('로그인이 필요합니다.')
       setIsLoading(false)
       return
     }
 
-    const { data, error } = await supabase
-      .from('profiles')
-      .update({ display_name: name })
-      .eq('id', userId)
-      .select('id')
+    const { data, error } = await supabase.from('profiles').update({ display_name: name }).eq('id', userId).select('id')
 
-    if (error) setError(error.message)
-    else if (!data?.length) setError('Profile was not updated')
+    if (error) setError('이름을 저장하지 못했습니다.')
+    else if (!data?.length) setError('프로필을 찾지 못했습니다.')
     else {
-      setMessage('Saved')
+      setMessage('이름을 저장했습니다.')
       router.refresh()
     }
     setIsLoading(false)
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="font-medium text-lg tracking-normal">Settings</CardTitle>
-        <CardDescription>Your profile</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <form onSubmit={handleSave} className="flex flex-col gap-6">
-          <div className="grid gap-2">
-            <Label htmlFor="email">Email</Label>
+    <Panel title="프로필">
+      <form onSubmit={handleSave} className="px-(--card-spacing)">
+        <FieldGroup>
+          <Field>
+            <FieldLabel htmlFor="email">이메일</FieldLabel>
             <Input id="email" type="email" value={email} readOnly disabled />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="display-name">표시 이름</FieldLabel>
+            <Input id="display-name" value={name} onChange={(e) => setName(e.target.value)} />
+          </Field>
+          {error && (
+            <Alert variant="destructive">
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          )}
+          {message && (
+            <Alert className="bg-muted">
+              <AlertDescription>{message}</AlertDescription>
+            </Alert>
+          )}
+          <div>
+            <Button type="submit" variant="outline" disabled={isLoading}>
+              {isLoading ? '저장하는 중...' : '이름 저장'}
+            </Button>
           </div>
-          <div className="grid gap-2">
-            <Label htmlFor="display-name">Display name</Label>
-            <Input
-              id="display-name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-            />
-          </div>
-          {error && <p className="text-sm text-red-500">{error}</p>}
-          {message && <p className="text-sm text-muted-foreground">{message}</p>}
-          <Button type="submit" className="w-full" disabled={isLoading}>
-            {isLoading ? 'Saving...' : 'Save'}
-          </Button>
-        </form>
-      </CardContent>
-    </Card>
+        </FieldGroup>
+      </form>
+    </Panel>
   )
 }

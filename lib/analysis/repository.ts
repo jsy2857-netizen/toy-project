@@ -2,7 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 
 import type { AnalysisRow } from "./view-model";
 
-const SELECT = `
+export const SELECT_ANALYSIS = `
   target_date, period_start, period_end,
   analysis_themes (
     id, rank, name, direction, summary, mention_count,
@@ -16,7 +16,7 @@ export async function getLatestAnalysisRow(): Promise<AnalysisRow | null> {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("analyses")
-    .select(SELECT)
+    .select(SELECT_ANALYSIS)
     .order("target_date", { ascending: false })
     .limit(1)
     .maybeSingle();

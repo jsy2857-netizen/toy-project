@@ -1,5 +1,5 @@
 import type { AnalysisPeriod } from "./period";
-import { validateAnalysis, type AnalysisDraft, type CollectedArticles } from "./validate";
+import { validateAnalysis, type AnalysisDraft, type CollectedArticles, type ThemeStockCodes } from "./validate";
 
 export type SaveResult =
   | { status: "skipped" }
@@ -18,12 +18,13 @@ export async function saveAnalysis(options: {
   collected: CollectedArticles;
   hasAnalysis: (targetDate: string) => Promise<boolean>;
   verifyStock: (code: string) => Promise<unknown>;
+  getThemeStocks: () => Promise<ThemeStockCodes>;
   save: (payload: unknown) => Promise<string>;
 }): Promise<SaveResult> {
   const { targetDate, period, draft, collected } = options;
   if (await options.hasAnalysis(targetDate)) return { status: "skipped" };
 
-  const errors = validateAnalysis(draft, collected, period);
+  const errors = validateAnalysis(draft, collected, period, await options.getThemeStocks());
   for (const theme of draft.themes) {
     for (const stock of theme.stocks) {
       try {

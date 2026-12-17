@@ -12,6 +12,7 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "postinstall": "bun scripts/install-playwright-browser.ts",
+    "analysis:theme-stocks": "bun scripts/analysis/theme-stocks.ts",
     "analysis:collect": "bun scripts/analysis/collect.ts",
     "analysis:save": "bun scripts/analysis/save.ts"
   },

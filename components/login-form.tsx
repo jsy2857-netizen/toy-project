@@ -1,22 +1,18 @@
 'use client'
 
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
-import { cn } from '@/lib/utils'
+import { AuthHero } from '@/components/auth-hero'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
 import { safeNextPath } from '@/lib/safe-next-path'
 import { createClient } from '@/lib/supabase/client'
-import { Button } from '@/components/ui/button'
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import Link from 'next/link'
+import { cn } from '@/lib/utils'
 
 export function LoginForm({ className, ...props }: React.ComponentPropsWithoutRef<'div'>) {
   const [email, setEmail] = useState('')
@@ -31,47 +27,41 @@ export function LoginForm({ className, ...props }: React.ComponentPropsWithoutRe
     setIsLoading(true)
     setError(null)
 
-    try {
-      const { error } = await supabase.auth.signInWithPassword({
-        email,
-        password,
-      })
-      if (error) throw error
-      const next = new URLSearchParams(window.location.search).get('next')
-      router.push(safeNextPath(next, '/'))
-      router.refresh()
-    } catch (error: unknown) {
-      setError(error instanceof Error ? error.message : 'An error occurred')
-    } finally {
+    const { error } = await supabase.auth.signInWithPassword({ email, password })
+    if (error) {
+      // 입력값은 그대로 두고 안내만 보여 준다.
+      setError('이메일 또는 비밀번호가 맞지 않습니다.')
       setIsLoading(false)
+      return
     }
+    const next = new URLSearchParams(window.location.search).get('next')
+    router.push(safeNextPath(next, '/'))
+    router.refresh()
   }
 
   return (
     <div className={cn('flex flex-col gap-6', className)} {...props}>
+      <AuthHero />
       <Card>
         <CardHeader>
-          <CardTitle className="font-medium text-lg tracking-normal">Sign in</CardTitle>
-          <CardDescription>Enter your email below to sign in to your account</CardDescription>
+          <CardTitle className="font-heading text-lg">
+            <h2>로그인</h2>
+          </CardTitle>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleLogin}>
-            <div className="flex flex-col gap-6">
-              <div className="grid gap-2">
-                <Label htmlFor="email">Email</Label>
-                <Input
-                  id="email"
-                  type="email"
-                  placeholder="m@example.com"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                />
-              </div>
-              <div className="grid gap-2">
-                <div className="flex items-center">
-                  <Label htmlFor="password">Password</Label>
-                </div>
+            <FieldGroup>
+              {error && (
+                <Alert variant="destructive">
+                  <AlertDescription>{error}</AlertDescription>
+                </Alert>
+              )}
+              <Field>
+                <FieldLabel htmlFor="email">이메일</FieldLabel>
+                <Input id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="password">비밀번호</FieldLabel>
                 <Input
                   id="password"
                   type="password"
@@ -79,18 +69,17 @@ export function LoginForm({ className, ...props }: React.ComponentPropsWithoutRe
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                 />
-              </div>
-              {error && <p className="text-sm text-red-500">{error}</p>}
+              </Field>
               <Button type="submit" className="w-full" disabled={isLoading}>
-                {isLoading ? 'Signing in...' : 'Sign in'}
+                {isLoading ? '로그인하는 중...' : '로그인'}
               </Button>
-            </div>
-            <div className="mt-4 text-center text-sm">
-              Don&apos;t have an account?{' '}
-              <Link href="/auth/sign-up" className="underline underline-offset-4">
-                Sign up
-              </Link>
-            </div>
+              <p className="text-center text-sm">
+                처음이신가요?{' '}
+                <Link href="/auth/sign-up" className="underline underline-offset-4">
+                  회원 가입
+                </Link>
+              </p>
+            </FieldGroup>
           </form>
         </CardContent>
       </Card>

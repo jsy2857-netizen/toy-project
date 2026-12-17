@@ -22,11 +22,15 @@ export type ThemeDraft = {
 
 export type AnalysisDraft = { themes: ThemeDraft[] };
 
+/** 테마 이름 → 그 테마의 테마 종목 코드들 */
+export type ThemeStockCodes = Record<string, string[]>;
+
 /** 분석 초안이 스펙의 데이터 규칙을 지키는지 확인하고, 어긴 항목을 설명하는 목록을 돌려준다. */
 export function validateAnalysis(
   draft: AnalysisDraft,
   collected: CollectedArticles,
-  period: AnalysisPeriod
+  period: AnalysisPeriod,
+  themeStocks: ThemeStockCodes
 ): string[] {
   const errors: string[] = [];
   const themeNames = new Set(THEME_LIST.map((t) => t.name));
@@ -66,7 +70,11 @@ export function validateAnalysis(
       errors.push(`${at} 관련 종목은 3–5개여야 합니다(현재 ${theme.stocks.length}개).`);
     }
     const seenCodes = new Set<string>();
+    const allowed = new Set(themeStocks[theme.name] ?? []);
     for (const stock of theme.stocks) {
+      if (!allowed.has(stock.code)) {
+        errors.push(`${at} 관련 종목은 그 테마의 테마 종목 안에 있어야 합니다(먼저 analysis:theme-stocks로 저장): ${stock.name} ${stock.code}`);
+      }
       if (!/^\d{6}$/.test(stock.code)) errors.push(`${at} 종목코드는 6자리 숫자여야 합니다: ${stock.name} ${stock.code}`);
       if (seenCodes.has(stock.code)) errors.push(`${at} 종목이 중복되었습니다: ${stock.name}`);
       seenCodes.add(stock.code);
