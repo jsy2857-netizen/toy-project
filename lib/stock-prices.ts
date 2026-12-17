@@ -18,7 +18,8 @@ async function fetchRaw(code: string, now: Date): Promise<unknown> {
   const url =
     `${ENDPOINT}?serviceKey=${serviceKey}&resultType=json&numOfRows=${LOOKBACK_DAYS}` +
     `&likeSrtnCd=${encodeURIComponent(code)}&beginBasDt=${begin}`;
-  const response = await fetch(url, { next: { revalidate: 3600 } });
+  // 응답이 늦으면 화면이 오래 막히지 않도록 8초에서 끊고 실패 안내로 넘어간다.
+  const response = await fetch(url, { next: { revalidate: 3600 }, signal: AbortSignal.timeout(8000) });
   if (!response.ok) throw new Error(`시세 API HTTP ${response.status}`);
   return response.json();
 }

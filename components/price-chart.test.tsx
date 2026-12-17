@@ -58,6 +58,17 @@ describe("종목 시세 영역", () => {
     expect(screen.queryByRole("img", { name: /종가 흐름/ })).not.toBeInTheDocument();
   });
 
+  test("시세 조회가 실패하면 원인을 서버 로그에 남기되 서비스 키는 남기지 않는다", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    fetchMock.mockResolvedValue(new Response("{}", { status: 403 }));
+    render(await StockPrice({ code: "005930" }));
+    const logged = error.mock.calls.flat().join(" ");
+    expect(logged).toContain("005930");
+    expect(logged).toContain("HTTP 403");
+    expect(logged).not.toContain("key");
+    error.mockRestore();
+  });
+
   test("시세를 받으면 차트를 보여 준다", async () => {
     const items = Array.from({ length: 7 }, (_, i) => ({
       basDt: `202612${String(i + 8).padStart(2, "0")}`,
