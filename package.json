@@ -11,7 +11,9 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
-    "postinstall": "bun scripts/install-playwright-browser.ts"
+    "postinstall": "bun scripts/install-playwright-browser.ts",
+    "analysis:collect": "bun scripts/analysis/collect.ts",
+    "analysis:save": "bun scripts/analysis/save.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
