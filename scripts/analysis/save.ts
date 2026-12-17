@@ -1,5 +1,6 @@
 /**
  * 분석 절차 3단계: 검토를 마친 초안(.analysis/<대상 일자>/draft.json)을 검증하고 DB에 저장한다.
+ * 관련 종목은 그 테마의 테마 종목 안에 있어야 하므로, 먼저 analysis:theme-stocks로 테마 종목을 저장해 둔다.
  * 실행: bun run analysis:save
  */
 import { readFile } from "node:fs/promises";
@@ -8,7 +9,7 @@ import { analysisPeriod, targetDateKst } from "../../lib/analysis/period";
 import { saveAnalysis } from "../../lib/analysis/save";
 import type { AnalysisDraft, CollectedArticles } from "../../lib/analysis/validate";
 import { getStockInfo } from "../../lib/stock-prices";
-import { hasAnalysis, saveAnalysisRow } from "./admin-client";
+import { getThemeStockCodes, hasAnalysis, saveAnalysisRow } from "./admin-client";
 
 const targetDate = targetDateKst(new Date());
 const dir = `.analysis/${targetDate}`;
@@ -29,6 +30,7 @@ const result = await saveAnalysis({
   collected,
   hasAnalysis,
   verifyStock: (code) => getStockInfo(code),
+  getThemeStocks: getThemeStockCodes,
   save: saveAnalysisRow,
 });
 

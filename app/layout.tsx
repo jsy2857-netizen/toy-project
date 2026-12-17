@@ -19,8 +19,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "유망 테마",
-  description: "지난 7일 뉴스에서 고른 유망 테마와 관련 종목을 근거와 함께 보여 줍니다.",
+  title: "국장클라쓰 · 테마주 맛집",
+  description: "지난 7일 뉴스에서 고른 유망 테마와 관련 종목을 근거와 함께 보여 주고, 관심 있는 종목을 지켜봅니다.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

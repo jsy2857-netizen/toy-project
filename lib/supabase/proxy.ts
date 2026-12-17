@@ -1,6 +1,9 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 
+import { decideAccess } from '@/lib/access'
+import { MIN_INTEREST_THEMES, normalizeInterestThemes } from '@/lib/interest-themes'
+
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({
     request,
@@ -38,14 +41,31 @@ export async function updateSession(request: NextRequest) {
   const { data } = await supabase.auth.getClaims()
   const user = data?.claims
 
-  // Only /settings requires a signed-in user.
-  const { pathname } = request.nextUrl
-  if (!user && (pathname === '/settings' || pathname.startsWith('/settings/'))) {
-    const url = request.nextUrl.clone()
-    url.pathname = '/auth/login'
-    url.search = ''
-    url.searchParams.set('next', pathname)
-    return NextResponse.redirect(url)
+  // Every screen requires a signed-in user with at least three interest themes.
+  let interestCount = 0
+  if (user) {
+    const { data: profile, error } = await supabase
+      .from('profiles')
+      .select('interest_themes')
+      .eq('id', user.sub)
+      .maybeSingle()
+    // A failed lookup says nothing about the interest themes, so do not send the user to the picker.
+    interestCount = error ? MIN_INTEREST_THEMES : normalizeInterestThemes(profile?.interest_themes).length
+  }
+
+  const { pathname, search } = request.nextUrl
+  const target = decideAccess({
+    pathname,
+    search,
+    signedIn: Boolean(user),
+    interestCount,
+    isNavigation: request.method === 'GET' || request.method === 'HEAD',
+  })
+  if (target) {
+    const redirect = NextResponse.redirect(new URL(target, request.url))
+    // Keep refreshed auth cookies on the redirect so the session is not dropped.
+    supabaseResponse.cookies.getAll().forEach((cookie) => redirect.cookies.set(cookie))
+    return redirect
   }
 
   // IMPORTANT: You *must* return the supabaseResponse object as it is.

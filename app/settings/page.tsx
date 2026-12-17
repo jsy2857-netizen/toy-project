@@ -1,29 +1,18 @@
-import { redirect } from 'next/navigation'
-
+import { BackLink } from '@/components/back-link'
+import { InterestForm } from '@/components/interest-form'
+import { PageShell } from '@/components/page-shell'
 import { ProfileForm } from '@/components/profile-form'
-import { createClient } from '@/lib/supabase/server'
+import { getProfile } from '@/lib/home/repository'
 
 export default async function SettingsPage() {
-  const supabase = await createClient()
-  const { data: claimsData } = await supabase.auth.getClaims()
-  if (!claimsData?.claims) {
-    redirect('/auth/login?next=/settings')
-  }
-
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('email, display_name')
-    .eq('id', claimsData.claims.sub)
-    .single()
+  const profile = await getProfile()
 
   return (
-    <main className="flex flex-1 items-start justify-center p-6 md:p-10">
-      <div className="w-full max-w-sm">
-        <ProfileForm
-          email={profile?.email ?? ''}
-          displayName={profile?.display_name ?? ''}
-        />
-      </div>
-    </main>
+    <PageShell>
+      <BackLink href="/">홈</BackLink>
+      <h1 className="font-heading text-[1.625rem] font-bold tracking-tight">사용자 설정</h1>
+      <ProfileForm email={profile.email} displayName={profile.displayName} />
+      <InterestForm initial={profile.interestThemes} />
+    </PageShell>
   )
 }

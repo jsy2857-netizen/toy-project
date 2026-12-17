@@ -1,45 +1,78 @@
+import Link from "next/link";
+
+import { CollapsiblePanel } from "@/components/collapsible-panel";
 import { Disclaimer } from "@/components/disclaimer";
 import { PageShell } from "@/components/page-shell";
-import { ThemeCard } from "@/components/theme-card";
-import { Badge } from "@/components/ui/badge";
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
-import { getLatestAnalysisRow } from "@/lib/analysis/repository";
-import { buildThemeList } from "@/lib/analysis/view-model";
+import { Panel, SoftNote } from "@/components/panel";
+import { PromisingList } from "@/components/promising-list";
+import { SearchEntry } from "@/components/search-entry";
+import { StockRow } from "@/components/stock-row";
+import { InterestThemeRow } from "@/components/theme-row";
+import { priceOf, loadPersonalData, stockHref } from "@/lib/home/load";
+import { splitHome, themeTagOf } from "@/lib/home/promising";
+import { THEME_NAMES } from "@/lib/interest-themes";
+import { loadMarketData } from "@/lib/market/data";
 
 export default async function Home() {
-  const row = await getLatestAnalysisRow();
-  const list = row && row.analysis_themes.length > 0 ? buildThemeList(row) : null;
+  const [data, market] = await Promise.all([loadPersonalData(), loadMarketData()]);
+  const { mine, rest } = splitHome(data.promising, data.interests, THEME_NAMES);
+  let rank = 0;
 
   return (
     <PageShell>
-      <header className="flex flex-col gap-1.5">
-        <h1 className="font-heading text-2xl font-semibold tracking-tight">이번 주 유망 테마</h1>
-        <p className="text-sm text-muted-foreground">
-          뉴스에서 많이 언급되고 흐름이 좋은 테마를 근거 기사와 함께 정리했습니다.
-        </p>
-        {list && (
-          <Badge variant="secondary" className="mt-1.5 h-6 text-[0.8125rem]">
-            {list.periodLabel}
-          </Badge>
-        )}
-      </header>
+      <SearchEntry />
 
-      {list ? (
-        <ol aria-label="유망 테마" className="flex flex-col gap-4">
-          {list.themes.map((theme, i) => (
-            <li key={theme.id}>
-              <ThemeCard theme={theme} rank={i + 1} />
+      <Panel title="지켜보는 종목" sub={data.watched.length ? `${data.watched.length}개 · 최근 7영업일` : undefined}>
+        {data.watched.length ? (
+          <ul className="mx-2">
+            {data.watched.map((stock) => (
+              <li key={stock.code} className="flex">
+                <StockRow
+                  href={stockHref(stock.code, "/")}
+                  {...stock}
+                  showTag
+                  tag={themeTagOf(stock.code, data.themeStocks, data.promising, THEME_NAMES)}
+                  price={priceOf(market, stock.code)}
+                />
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <SoftNote>
+            아직 지켜보는 종목이 없습니다. 테마의 관련 종목이나 종목 검색에서 ‘♡ 지켜보기’를 누르면 여기에 모입니다.
+          </SoftNote>
+        )}
+      </Panel>
+
+      <CollapsiblePanel
+        title="관심 테마"
+        sub={`${mine.length}개`}
+        action={
+          <Link href="/settings" className="shrink-0 rounded-lg px-2 py-1.5 text-[0.8125rem] text-muted-foreground hover:bg-muted hover:text-foreground">
+            편집
+          </Link>
+        }
+      >
+        <ul aria-label="관심 테마">
+          {mine.map((row) => (
+            <li key={row.name}>
+              <InterestThemeRow row={row} rank={row.theme ? ++rank : 0} />
             </li>
           ))}
-        </ol>
-      ) : (
-        <Empty className="border border-dashed">
-          <EmptyHeader>
-            <EmptyTitle>아직 정리된 테마가 없습니다</EmptyTitle>
-            <EmptyDescription>뉴스 분석이 저장되면 이곳에 유망 테마와 근거 기사가 나타납니다.</EmptyDescription>
-          </EmptyHeader>
-        </Empty>
-      )}
+        </ul>
+      </CollapsiblePanel>
+
+      <CollapsiblePanel title="지난 7일 유망 테마" sub={rest.length ? "유망 일수 순" : undefined}>
+        {rest.length ? (
+          <PromisingList themes={rest} />
+        ) : (
+          <SoftNote>
+            {data.promising.length === 0
+              ? "지난 7일 동안 저장된 분석이 없습니다. 뉴스 분석이 저장되면 유망 테마가 나타납니다."
+              : "관심 테마 말고는 지난 7일 유망 테마가 없습니다."}
+          </SoftNote>
+        )}
+      </CollapsiblePanel>
 
       <Disclaimer>투자 권유가 아닌 참고 정보입니다. 매수 결정은 직접 판단해 주세요.</Disclaimer>
     </PageShell>
