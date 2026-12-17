@@ -1,0 +1,1012 @@
+<!--
+  prototype shell: the review chrome every prototype starts from.
+
+  Keep this comment in the prototype you grow from here: it is the contract,
+  and later turns work from that file rather than from this one.
+
+  Contract (extend product screens; keep the review shell):
+  - Product:  .sh-stage contains only end-user product UI. Keep review notes,
+               rationale, instructions, and approval controls in conversation.
+  - Screens:  <section data-screen="slug" data-title="Label"> inside .sh-stage.
+               The selector, arrow keys, and #hash routing build themselves.
+               Use one option per product destination or distinct surface,
+               named by its product role. Keep baselines, variants, comparison
+               labels, steps, indexes, and progress out of names and states.
+               Links may use href="#slug".
+  - States:   "Default" is automatic. A screen declares only representative
+               presets in data-states="Empty,Error". Use natural, screen-specific
+               names. Reserve presets for important multi-step results, forced
+               data or errors, or materially different structure; keep one-click
+               and transient states as interactions. Use data-when="Empty" on
+               preset-only elements. Call prototypeShell.setState("Name") on
+               entry and setState("Default") on exit, including when repeated
+               actions cross a preset condition.
+  - Viewport: "vp (m)" cycles full / 390 / 768. The 390 preset is a
+               fixed-height, internally scrolling phone frame. Start a
+               mobile-first prototype by adding class="sh-vp-390" to <body>
+               (or a bootstrap classList.add before the chrome script runs).
+  - Pinning:  keep in-frame bars (tab bars, CTAs) inside the phone with
+               position: sticky; position: fixed pins to the browser window.
+  - Tokens:   replace the project-tokens block with project tokens copied
+               verbatim. Map differing names to --background, --foreground, and
+               --font afterwards; replace network fonts with a system stack and
+               note that substitution. Without a design system, keep this
+               palette as the finished style. When the project ships dark
+               tokens, copy them under .sh-theme-dark, which the shell sets
+               on both the root element and body, so :root.sh-theme-dark and
+               body.sh-theme-dark work too. A .dark class or a
+               prefers-color-scheme media query copied verbatim would follow
+               the reviewer's system instead of the toggle.
+  - Theme:    the light / dark switch (t) changes the product surface only.
+               It appears only when a .sh-theme-dark rule declares dark tokens,
+               so a prototype without them carries no theme control. Prototypes
+               always load light; the review bar keeps its own dark styling in
+               both themes so it still reads as chrome.
+  - Placeholders: .wf-pic stands in for pictures the prototype has no real
+               files for. Use real text everywhere text belongs.
+
+  - Chrome:   Keep exactly the screen selector, selected-screen state selector,
+               viewport cycle, and theme toggle.
+
+  Self-contained by design: no build, no framework, no network.
+-->
+<meta charset="utf-8">
+<title>국장클라쓰 프로토타입</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  /* ── project tokens: copied verbatim from app/globals.css ── */
+  :root {
+    --card: oklch(1 0 0);
+    --card-foreground: oklch(0.153 0.006 107.1);
+    --popover: oklch(1 0 0);
+    --popover-foreground: oklch(0.153 0.006 107.1);
+    --primary: oklch(0.5 0.134 242.749);
+    --primary-foreground: oklch(0.977 0.013 236.62);
+    --secondary: oklch(0.967 0.001 286.375);
+    --secondary-foreground: oklch(0.21 0.006 285.885);
+    --muted: oklch(0.966 0.005 106.5);
+    --muted-foreground: oklch(0.58 0.031 107.3);
+    --accent: oklch(0.966 0.005 106.5);
+    --accent-foreground: oklch(0.228 0.013 107.4);
+    --destructive: oklch(0.577 0.245 27.325);
+    --border: oklch(0.93 0.007 106.5);
+    --input: oklch(0.93 0.007 106.5);
+    --ring: oklch(0.737 0.021 106.9);
+    --chart-1: oklch(0.809 0.105 251.813);
+    --chart-2: oklch(0.623 0.214 259.815);
+    --chart-3: oklch(0.546 0.245 262.881);
+    --chart-4: oklch(0.488 0.243 264.376);
+    --chart-5: oklch(0.424 0.199 265.638);
+    --radius: 0.625rem;
+    --background: oklch(1 0 0);
+    --foreground: oklch(0.153 0.006 107.1);
+    /* IBM Plex Sans / Space Grotesk are network fonts; system stack substitutes them. */
+    --font: "IBM Plex Sans", system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    --font-heading: "Space Grotesk", system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    /* Korean market convention: rise is red, fall is blue. */
+    --rise: oklch(0.577 0.215 27.3);
+    --fall: oklch(0.52 0.17 255);
+  }
+  .sh-theme-dark {
+    --background: oklch(0.153 0.006 107.1);
+    --foreground: oklch(0.988 0.003 106.5);
+    --card: oklch(0.228 0.013 107.4);
+    --card-foreground: oklch(0.988 0.003 106.5);
+    --popover: oklch(0.228 0.013 107.4);
+    --popover-foreground: oklch(0.988 0.003 106.5);
+    --primary: oklch(0.443 0.11 240.79);
+    --primary-foreground: oklch(0.977 0.013 236.62);
+    --secondary: oklch(0.274 0.006 286.033);
+    --secondary-foreground: oklch(0.985 0 0);
+    --muted: oklch(0.286 0.016 107.4);
+    --muted-foreground: oklch(0.737 0.021 106.9);
+    --accent: oklch(0.286 0.016 107.4);
+    --accent-foreground: oklch(0.988 0.003 106.5);
+    --destructive: oklch(0.704 0.191 22.216);
+    --border: oklch(1 0 0 / 10%);
+    --input: oklch(1 0 0 / 15%);
+    --ring: oklch(0.58 0.031 107.3);
+    --rise: oklch(0.7 0.18 25);
+    --fall: oklch(0.7 0.14 250);
+  }
+
+  /* ── review chrome (sh-*): keep; extend product styles elsewhere ── */
+  * { box-sizing: border-box }
+  body {
+    margin: 0; padding: 0 0 40px;
+    background: var(--background, #f6f6f6); color: var(--foreground, #3a3a3a);
+    font-family: var(--font, system-ui, sans-serif);
+  }
+  .sh-bar {
+    position: sticky; top: 0; z-index: 999;
+    display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+    padding: 8px 12px; background: #191a1c; color: #d7d7d7;
+    font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  .sh-bar b, .sh-control-label { color: #8a8f98; font-weight: 500 }
+  .sh-control { display: inline-flex; gap: 5px; align-items: center }
+  .sh-bar button {
+    border: 1px solid #3a3d42; background: none; color: inherit;
+    font: inherit; padding: 2px 9px; border-radius: 99px; cursor: pointer;
+  }
+  .sh-bar select {
+    width: 170px; border: 1px solid #3a3d42; background: #232428; color: inherit;
+    font: inherit; padding: 3px 28px 3px 9px; border-radius: 7px; cursor: pointer;
+    color-scheme: dark;
+  }
+  #sh-screen { width: 190px }
+  .sh-bar button.on { background: #d7d7d7; color: #191a1c; border-color: #d7d7d7 }
+  .sh-theme { display: inline-flex; border: 1px solid #3a3d42; border-radius: 99px; overflow: hidden }
+  .sh-theme button { border: 0; border-radius: 0; padding: 2px 10px }
+  .sh-spacer { flex: 1 }
+  .sh-stage { max-width: 960px; margin: 0 auto; padding: 12px 16px 0 }
+  [hidden] { display: none !important }
+
+  /* viewport presets */
+  .sh-vp-390 .sh-stage {
+    max-width: 390px; background: var(--background, #f6f6f6);
+    border: 10px solid #191a1c; border-radius: 28px;
+    padding: 16px 12px; height: min(844px, calc(100dvh - 52px));
+    overflow-y: auto; margin-top: 12px;
+  }
+  .sh-vp-768 .sh-stage {
+    max-width: 768px; border: 1px solid #c4c4c4; border-radius: 12px;
+    padding: 16px; margin-top: 12px;
+  }
+
+  /* placeholders */
+  .wf-pic  { border-radius: 4px; background:
+             repeating-linear-gradient(45deg, #e9e9e9, #e9e9e9 6px, #f2f2f2 6px, #f2f2f2 12px) }
+  .sh-theme-dark .wf-pic { background: repeating-linear-gradient(45deg,
+             color-mix(in srgb, var(--foreground) 16%, transparent) 0 6px,
+             color-mix(in srgb, var(--foreground) 8%, transparent) 6px 12px) }
+
+  /* ── product styles ── */
+  .sh-stage { max-width: 1240px }
+  .app-header {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    border-bottom: 1px solid var(--border); margin: -12px -16px 0; padding: 10px 20px;
+  }
+  .sh-vp-390 .app-header, .sh-vp-768 .app-header { margin: -16px -12px 0; padding-inline: 12px }
+  .brand { display: flex; align-items: baseline; gap: 8px; color: inherit; text-decoration: none }
+  .brand b { font: 700 18px var(--font-heading); letter-spacing: -0.01em }
+  .brand span { font-size: 12px; color: var(--muted-foreground) }
+  .sh-vp-390 .brand span { display: none }
+  .nav { display: flex; gap: 4px; align-items: center }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid transparent;
+    font: 500 14px/1 var(--font); cursor: pointer; text-decoration: none; white-space: nowrap;
+  }
+  .btn-primary { background: var(--primary); color: var(--primary-foreground) }
+  .btn-primary:disabled { opacity: .45; cursor: not-allowed }
+  .btn-outline { border-color: var(--border); background: var(--background); color: var(--foreground) }
+  .btn-ghost { background: transparent; color: var(--foreground) }
+  .btn-ghost:hover, .btn-outline:hover { background: var(--muted) }
+  .btn-sm { height: 30px; padding: 0 10px; font-size: 13px }
+  .btn-block { width: 100% }
+  .btn.on { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary) }
+
+  .badge {
+    display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 999px;
+    font-size: 12px; font-weight: 500; white-space: nowrap;
+  }
+  .badge-count { background: var(--primary); color: var(--primary-foreground) }
+  .badge-direct { background: var(--secondary); color: var(--secondary-foreground) }
+  .badge-opposite { background: transparent; border: 1px solid var(--border); color: var(--foreground) }
+  .period {
+    display: inline-flex; align-items: center; align-self: flex-start;
+    padding: 4px 10px; border-radius: 12px; background: var(--muted);
+    font-size: 13px; color: var(--accent-foreground);
+  }
+  .notice { font-size: 12px; color: var(--muted-foreground); margin: 0 }
+  .muted { color: var(--muted-foreground) }
+
+  .card {
+    background: var(--card); color: var(--card-foreground);
+    border-radius: calc(var(--radius) * 2.6); box-shadow: 0 4px 12px oklch(0 0 0 / 6%);
+    outline: 1px solid color-mix(in oklch, var(--foreground) 5%, transparent);
+    padding: 20px 24px; display: flex; flex-direction: column; gap: 14px;
+  }
+  .sh-vp-390 .card { padding: 16px; gap: 12px }
+  .empty {
+    display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px;
+    padding: 28px 20px; border: 1px dashed var(--border); border-radius: calc(var(--radius) * 2.6);
+  }
+  .empty h2 { margin: 0; font: 600 16px var(--font-heading) }
+  .empty p { margin: 0; color: var(--muted-foreground); font-size: 14px; max-width: 40ch }
+  .alert {
+    border: 1px solid color-mix(in oklch, var(--destructive) 40%, transparent);
+    color: var(--destructive); border-radius: var(--radius); padding: 10px 12px; font-size: 14px;
+  }
+  .alert-ok { border-color: var(--border); color: var(--foreground); background: var(--muted) }
+
+  /* auth */
+  .auth { min-height: calc(100dvh - 120px); display: grid; place-items: center; padding: 24px 0 }
+  .sh-vp-390 .auth, .sh-vp-768 .auth { min-height: 0; padding-top: 40px }
+  .auth-box { width: 100%; max-width: 400px; display: flex; flex-direction: column; gap: 24px }
+  .auth-box.wide { max-width: 640px }
+  .hero { text-align: center; display: flex; flex-direction: column; gap: 6px }
+  .hero h1 { margin: 0; font: 700 34px/1.15 var(--font-heading); letter-spacing: -0.02em }
+  .hero p { margin: 0; color: var(--muted-foreground); font-size: 15px }
+  .card h2 { margin: 0; font: 600 18px var(--font-heading) }
+  .card .desc { margin: -8px 0 0; color: var(--muted-foreground); font-size: 14px }
+  .field { display: grid; gap: 6px }
+  .field label { font-size: 14px; font-weight: 500 }
+  .field input {
+    height: 38px; border: 1px solid var(--input); border-radius: var(--radius);
+    padding: 0 12px; font: 14px var(--font); background: var(--background); color: var(--foreground);
+  }
+  .field input[readonly] { background: var(--muted); color: var(--muted-foreground) }
+  .form { display: flex; flex-direction: column; gap: 16px }
+  .switch { text-align: center; font-size: 14px; margin: 0 }
+  .switch a { color: inherit; text-underline-offset: 4px }
+  .steps { display: flex; gap: 6px; font-size: 12px; color: var(--muted-foreground) }
+  .steps span.cur { color: var(--foreground); font-weight: 600 }
+
+  /* theme chips */
+  .chips { display: flex; flex-wrap: wrap; gap: 8px }
+  .chip {
+    height: 34px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--border);
+    background: var(--background); color: var(--foreground); font: 500 14px var(--font); cursor: pointer;
+  }
+  .chip[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: var(--primary-foreground) }
+  .chip-count { font-size: 13px; color: var(--muted-foreground) }
+  .chip-count.ok { color: var(--foreground) }
+  .row { display: flex; gap: 8px; justify-content: space-between; align-items: center; flex-wrap: wrap }
+
+  /* ── signed-in screens: gray canvas, one white panel per job, drill-down pages ── */
+  .canvas { background: var(--muted); margin: 0 -16px; padding: 16px 16px 32px; min-height: calc(100dvh - 110px) }
+  .sh-vp-390 .canvas, .sh-vp-768 .canvas { margin: 0 -12px -16px; padding: 12px 12px 24px; min-height: 0 }
+  .sh-vp-390 .canvas { min-height: calc(min(844px, 100dvh - 52px) - 76px) }
+  .col { max-width: 640px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px }
+  .panel { background: var(--card); color: var(--card-foreground); border-radius: 20px; padding: 20px }
+  .sh-vp-390 .panel { padding: 18px 16px; border-radius: 18px }
+  .ptitle { margin: 0; font: 700 19px/1.3 var(--font-heading); letter-spacing: -0.01em; display: flex; align-items: baseline; gap: 8px }
+  .ptitle small { font: 400 13px var(--font); color: var(--muted-foreground) }
+  .phead { display: flex; align-items: center; gap: 4px; margin: -6px -8px 6px }
+  .phead .toggle {
+    flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px; border: 0; background: none; color: inherit;
+    font: inherit; text-align: left; padding: 6px 8px; border-radius: 12px; cursor: pointer;
+  }
+  .phead .toggle:hover { background: var(--muted) }
+  .chev { margin-left: auto; align-self: center; color: var(--muted-foreground); font-size: 12px; transition: transform .2s }
+  .toggle[aria-expanded="false"] .chev { transform: rotate(-90deg) }
+  .phead.static { margin: 0 0 6px }
+  .link-sm { flex: none; font-size: 13px; color: var(--muted-foreground); text-decoration: none; padding: 6px 8px; border-radius: 8px; white-space: nowrap }
+  .link-sm:hover { background: var(--muted); color: var(--foreground) }
+  .num { font-variant-numeric: tabular-nums }
+  .rise { color: var(--rise) } .fall { color: var(--fall) }
+
+  .rows { list-style: none; margin: 0 -8px; padding: 0 }
+  .rowb {
+    width: 100%; display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 2px 12px; align-items: center;
+    padding: 12px 8px; border: 0; border-radius: 12px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
+  }
+  .rowb:hover { background: var(--muted) }
+  .rowb.nor { grid-template-columns: minmax(0, 1fr) auto }
+  .rowb .rk { font: 600 15px var(--font-heading); color: var(--primary); text-align: center }
+  .rowb .nm { font-weight: 600; font-size: 16px; min-width: 0 }
+  .rowb .rt { text-align: right; font: 700 16px var(--font-heading); font-variant-numeric: tabular-nums; white-space: nowrap }
+  .rowb .sb { grid-column: 2 / -1; font-size: 13px; color: var(--muted-foreground) }
+  .rowb.nor .sb { grid-column: 1 }
+  .rowb.wt { grid-template-columns: 92px minmax(0, 1fr) auto }
+  .rowb.wt .sb { grid-column: 2 }
+  .ttag { grid-row: span 2; align-self: center; justify-self: start; max-width: 92px; padding: 4px 8px; border-radius: 8px;
+    background: color-mix(in srgb, var(--primary) 9%, var(--card)); color: var(--primary); font: 600 12px/1.3 var(--font); word-break: keep-all }
+  .ttag.none { background: var(--muted); color: var(--muted-foreground) }
+  .ttag small { display: block; font-weight: 400; opacity: .8 }
+  .ttag.plain { background: var(--muted); color: var(--foreground) }
+  .search-entry { display: flex; align-items: center; gap: 10px; width: 100%; padding: 14px 18px; border: 0; border-radius: 16px;
+    background: var(--card); color: var(--muted-foreground); font: 15px var(--font); text-align: left; cursor: pointer; text-decoration: none }
+  .search-entry:hover { color: var(--foreground) }
+  .search-box { display: flex; align-items: center; gap: 10px; padding: 0 16px; height: 52px; border-radius: 16px; background: var(--card) }
+  .search-box input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; font: 16px var(--font); color: var(--foreground) }
+  .search-box .clear { border: 0; background: var(--muted); color: var(--muted-foreground); width: 22px; height: 22px; border-radius: 50%; cursor: pointer; font-size: 12px }
+  .mchips { display: flex; gap: 6px; margin: 0 0 8px }
+  .mchip { border: 0; background: var(--muted); color: var(--foreground); font: 500 13px var(--font); padding: 6px 12px; border-radius: 999px; cursor: pointer }
+  .mchip[aria-pressed="true"] { background: var(--foreground); color: var(--background) }
+  .srow { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px }
+  .hbtn { width: 36px; height: 36px; border: 0; border-radius: 50%; background: var(--muted); color: var(--muted-foreground); font-size: 16px; cursor: pointer }
+  .hbtn[aria-pressed="true"] { background: color-mix(in srgb, var(--rise) 12%, var(--card)); color: var(--rise) }
+  mark { background: color-mix(in srgb, var(--primary) 18%, transparent); color: inherit; border-radius: 3px }
+  .th-item { display: flex; flex-direction: column; gap: 4px; padding: 12px 0; border-top: 1px solid var(--border) }
+  .phead + .th-item { border-top: 0; padding-top: 4px }
+  .th-item .rh { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-weight: 600 }
+  .th-item .rh a { color: inherit; text-underline-offset: 3px }
+  .th-item .st { font-size: 12px; font-weight: 500; color: var(--muted-foreground) }
+  .th-item p { margin: 0; font-size: 14px; line-height: 1.55; color: var(--muted-foreground) }
+  .sh-vp-390 .rowb.wt { grid-template-columns: minmax(0, 1fr) auto }
+  .sh-vp-390 .rowb.wt .ttag { grid-row: auto; grid-column: 1 / -1; max-width: none; padding: 2px 8px; margin-bottom: 2px }
+  .sh-vp-390 .ttag small { display: inline; margin-left: 4px }
+  .sh-vp-390 .rowb.wt .sb { grid-column: 1 }
+  .rowb .rs { text-align: right; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap }
+  .rowb:disabled { cursor: default } .rowb:disabled:hover { background: none }
+  .rowb:disabled .nm, .rowb:disabled .rk { color: var(--muted-foreground) }
+  .more-btn { border: 0; background: var(--muted); width: 100%; border-radius: 12px; padding: 10px; margin-top: 6px; font: 500 14px var(--font); color: var(--foreground); cursor: pointer }
+  .soft-empty { margin: 0; padding: 16px; border-radius: 12px; background: var(--muted); color: var(--muted-foreground); font-size: 14px; line-height: 1.5 }
+  .big-empty { text-align: center; padding: 40px 20px }
+  .big-empty h2 { margin: 0 0 6px; font: 700 18px var(--font-heading) }
+  .big-empty p { margin: 0; color: var(--muted-foreground); font-size: 14px }
+
+  .back-btn { align-self: flex-start; border: 0; background: none; font: 500 15px var(--font); color: var(--foreground); cursor: pointer; padding: 4px 8px 4px 0; text-decoration: none }
+  .big-title { margin: 0; font: 700 26px/1.25 var(--font-heading); letter-spacing: -0.01em }
+  .badges { display: flex; gap: 6px; flex-wrap: wrap; margin: 10px 0 12px; align-items: center }
+  .summary { margin: 0; font-size: 16px; line-height: 1.65 }
+  .pd { display: block; margin-top: 10px; font-size: 13px; color: var(--muted-foreground) }
+  .alist { list-style: none; margin: 0 -8px; padding: 0 }
+  .alist a { display: block; padding: 10px 8px; border-radius: 12px; color: inherit; text-decoration: none }
+  .alist a:hover { background: var(--muted) }
+  .alist .at { display: block; font-size: 15px; line-height: 1.45 }
+  .alist .ap { font-size: 12px; color: var(--muted-foreground) }
+  .relchip { flex: none; font: 600 12px var(--font); padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--primary) 10%, var(--card)); color: var(--primary); white-space: nowrap }
+  .heart { display: inline-flex; align-items: center; gap: 4px; height: 36px; padding: 0 14px; border-radius: 999px; border: 0; background: var(--muted); color: var(--foreground); font: 600 14px var(--font); cursor: pointer; white-space: nowrap }
+  .heart[aria-pressed="true"] { background: color-mix(in srgb, var(--rise) 12%, var(--card)); color: var(--rise) }
+  .shead { display: flex; justify-content: space-between; gap: 12px; align-items: start }
+  .code { font-size: 13px; color: var(--muted-foreground); font-variant-numeric: tabular-nums }
+  .price { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-top: 12px }
+  .price .bigp { font: 700 32px/1.2 var(--font-heading); letter-spacing: -0.01em }
+  .price .chg { font-size: 15px; font-weight: 600 }
+  .price .when { width: 100%; font-size: 13px; color: var(--muted-foreground) }
+  .rel-item { display: flex; flex-direction: column; gap: 4px; padding: 12px 0; border-top: 1px solid var(--border) }
+  .phead + .rel-item { border-top: 0; padding-top: 4px }
+  .rel-item .rh { display: flex; gap: 8px; align-items: center; font-weight: 600 }
+  .rel-item p { margin: 0; font-size: 14px; line-height: 1.55; color: var(--muted-foreground) }
+  .chart-msg { height: 200px; display: grid; place-items: center; border-radius: 16px; background: var(--muted); color: var(--muted-foreground); font-size: 14px; margin-top: 12px }
+  .skeleton { border-radius: 12px; background: linear-gradient(90deg, var(--muted), color-mix(in srgb, var(--muted) 50%, var(--card)), var(--muted)); background-size: 200% 100%; animation: shimmer 1.4s infinite }
+  @keyframes shimmer { to { background-position: -200% 0 } }
+  .notice { padding: 0 4px }
+
+  /* interactive line chart */
+  .lc { position: relative; touch-action: pan-y; cursor: crosshair; user-select: none; margin-top: 12px }
+  .lc svg { display: block; width: 100%; overflow: visible }
+  .lc .vline { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--foreground); opacity: .25; pointer-events: none }
+  .lc .dot { position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; border: 2px solid var(--card); pointer-events: none }
+  .lc [hidden] { display: none }
+  .lc-box { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; margin-top: 12px }
+  .lc-box .lc { margin-top: 0 }
+  .ly { position: relative; min-width: 56px; font-size: 11px; color: var(--muted-foreground); font-variant-numeric: tabular-nums }
+  .ly span { position: absolute; right: 0; transform: translateY(-50%); white-space: nowrap }
+  .lc-axis { grid-column: 1; display: flex; justify-content: space-between; font-size: 11px; color: var(--muted-foreground); margin-top: 4px }
+
+  /* settings on the same canvas */
+  .settings-col .panel { display: flex; flex-direction: column; gap: 14px }
+  .settings-col .panel h2 { margin: 0; font: 700 19px var(--font-heading) }
+  .settings-col .desc { margin: -8px 0 0; color: var(--muted-foreground); font-size: 14px }
+</style>
+
+<header class="sh-bar">
+  <b>proto</b>
+  <label class="sh-control"><span class="sh-control-label">screen</span><select id="sh-screen"></select></label>
+  <span class="sh-spacer"></span>
+  <label class="sh-control"><span class="sh-control-label">state</span><select id="sh-state"></select></label>
+  <button id="sh-vp">vp: full (m)</button>
+  <div class="sh-theme" id="sh-theme" role="group" aria-label="theme (t)" hidden>
+    <button data-theme="light">light</button><button data-theme="dark">dark</button>
+  </div>
+</header>
+
+<main class="sh-stage">
+  <!-- 1. 로그인 첫 화면 -->
+  <section data-screen="login" data-title="로그인" data-states="로그인 실패">
+    <div class="auth">
+      <div class="auth-box">
+        <div class="hero">
+          <h1>국장클라쓰</h1>
+          <p>테마주 맛집</p>
+        </div>
+        <form class="card form" data-component="Card" onsubmit="event.preventDefault(); location.hash='home'">
+          <h2>로그인</h2>
+          <div class="alert" data-component="Alert" data-when="로그인 실패">이메일 또는 비밀번호가 맞지 않습니다.</div>
+          <div class="field" data-component="Field"><label for="li-email">이메일</label><input id="li-email" data-component="Input" type="email" value="jiwoo.park@example.com"></div>
+          <div class="field" data-component="Field"><label for="li-pw">비밀번호</label><input id="li-pw" data-component="Input" type="password" value="password12"></div>
+          <button class="btn btn-primary btn-block" data-component="Button">로그인</button>
+          <p class="switch">처음이신가요? <a href="#signup">회원 가입</a></p>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. 회원 가입 -->
+  <section data-screen="signup" data-title="회원 가입" data-states="관심 테마 선택">
+    <div class="auth">
+      <div class="auth-box" id="su-box">
+        <div class="hero">
+          <h1>국장클라쓰</h1>
+          <p>테마주 맛집</p>
+        </div>
+        <form class="card form" data-component="Card" data-when="Default" onsubmit="event.preventDefault(); prototypeShell.setState('관심 테마 선택'); document.getElementById('su-box').classList.add('wide')">
+          <div class="steps"><span class="cur">1 계정</span><span>›</span><span>2 관심 테마</span></div>
+          <h2>회원 가입</h2>
+          <div class="field" data-component="Field"><label for="su-email">이메일</label><input id="su-email" data-component="Input" type="email" placeholder="m@example.com"></div>
+          <div class="field" data-component="Field"><label for="su-pw">비밀번호</label><input id="su-pw" data-component="Input" type="password"></div>
+          <div class="field" data-component="Field"><label for="su-pw2">비밀번호 확인</label><input id="su-pw2" data-component="Input" type="password"></div>
+          <button class="btn btn-primary btn-block" data-component="Button">다음</button>
+          <p class="switch">이미 계정이 있나요? <a href="#login">로그인</a></p>
+        </form>
+        <div class="card" data-component="Card" data-when="관심 테마 선택">
+          <div class="steps"><span>1 계정</span><span>›</span><span class="cur">2 관심 테마</span></div>
+          <h2>관심 테마를 골라 주세요</h2>
+          <p class="desc">3개 이상 고르면 대시보드에서 따로 모아 보여 드립니다. 나중에 사용자 설정에서 바꿀 수 있습니다.</p>
+          <div class="chips" id="su-chips" data-component="new:ThemeChips"></div>
+          <div class="row">
+            <span class="chip-count" id="su-count"></span>
+            <div class="nav">
+              <button class="btn btn-ghost" data-component="Button" onclick="document.getElementById('su-box').classList.remove('wide'); prototypeShell.setState('Default')">이전</button>
+              <button class="btn btn-primary" data-component="Button" id="su-done" onclick="location.hash='home'">가입 완료</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. 홈 (로그인 후 첫 화면) -->
+  <section data-screen="home" data-title="홈" data-states="지켜보는 종목 없음,지난 7일 분석 없음">
+    <div class="app-header" data-component="new:SiteHeader">
+      <a class="brand" href="#home"><b>국장클라쓰</b><span>테마주 맛집</span></a>
+      <nav class="nav">
+        <a class="btn btn-ghost btn-sm" data-component="Button" href="#settings">⚙ 사용자 설정</a>
+        <a class="btn btn-outline btn-sm" data-component="Button" href="#login">로그아웃</a>
+      </nav>
+    </div>
+    <div class="canvas"><div class="col" id="home-col"></div></div>
+  </section>
+
+  <!-- 4. 테마 상세 -->
+  <section data-screen="theme" data-title="테마 상세" data-states="일부 시세 실패">
+    <div class="app-header" data-component="new:SiteHeader">
+      <a class="brand" href="#home"><b>국장클라쓰</b><span>테마주 맛집</span></a>
+      <nav class="nav">
+        <a class="btn btn-ghost btn-sm" data-component="Button" href="#settings">⚙ 사용자 설정</a>
+        <a class="btn btn-outline btn-sm" data-component="Button" href="#login">로그아웃</a>
+      </nav>
+    </div>
+    <div class="canvas"><div class="col" id="theme-col"></div></div>
+  </section>
+
+  <!-- 5. 종목 상세 -->
+  <section data-screen="stock" data-title="종목 상세" data-states="시세 불러오는 중,시세 실패">
+    <div class="app-header" data-component="new:SiteHeader">
+      <a class="brand" href="#home"><b>국장클라쓰</b><span>테마주 맛집</span></a>
+      <nav class="nav">
+        <a class="btn btn-ghost btn-sm" data-component="Button" href="#settings">⚙ 사용자 설정</a>
+        <a class="btn btn-outline btn-sm" data-component="Button" href="#login">로그아웃</a>
+      </nav>
+    </div>
+    <div class="canvas"><div class="col" id="stock-col"></div></div>
+  </section>
+
+  <!-- 6. 종목 검색 -->
+  <section data-screen="search" data-title="종목 검색" data-states="검색 결과 없음">
+    <div class="app-header" data-component="new:SiteHeader">
+      <a class="brand" href="#home"><b>국장클라쓰</b><span>테마주 맛집</span></a>
+      <nav class="nav">
+        <a class="btn btn-ghost btn-sm" data-component="Button" href="#settings">⚙ 사용자 설정</a>
+        <a class="btn btn-outline btn-sm" data-component="Button" href="#login">로그아웃</a>
+      </nav>
+    </div>
+    <div class="canvas">
+      <div class="col">
+        <a class="back-btn" href="#home">← 홈</a>
+        <label class="search-box" data-component="InputGroup"><span aria-hidden="true">🔍</span>
+          <input id="search-q" type="search" placeholder="종목 이름이나 코드로 검색" autocomplete="off" aria-label="종목 검색">
+          <button class="clear" id="search-clear" aria-label="검색어 지우기" hidden>✕</button></label>
+        <section class="panel" id="search-results" data-component="new:StockSearchResults"></section>
+        <p class="notice">투자 권유가 아닌 참고 정보입니다. 테마는 테마 목록 기준으로 미리 정해 둔 분류이며, 시세는 하루 늦게 반영됩니다.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 7. 사용자 설정 -->
+  <section data-screen="settings" data-title="사용자 설정">
+    <div class="app-header" data-component="new:SiteHeader">
+      <a class="brand" href="#home"><b>국장클라쓰</b><span>테마주 맛집</span></a>
+      <nav class="nav">
+        <a class="btn btn-ghost btn-sm on" data-component="Button" href="#settings">⚙ 사용자 설정</a>
+        <a class="btn btn-outline btn-sm" data-component="Button" href="#login">로그아웃</a>
+      </nav>
+    </div>
+    <div class="canvas">
+      <div class="col settings-col">
+        <a class="back-btn" href="#home">← 홈</a>
+        <h1 class="big-title">사용자 설정</h1>
+        <div class="panel form" data-component="Card">
+          <h2>프로필</h2>
+          <div class="field" data-component="Field"><label for="st-email">이메일</label><input id="st-email" data-component="Input" readonly value="jiwoo.park@example.com"></div>
+          <div class="field" data-component="Field"><label for="st-name">표시 이름</label><input id="st-name" data-component="Input" value="박지우"></div>
+          <div><button class="btn btn-outline" data-component="Button">이름 저장</button></div>
+        </div>
+        <div class="panel" data-component="Card">
+          <h2>관심 테마</h2>
+          <p class="desc">3개 이상 골라 주세요. 저장하면 홈의 ‘관심 테마’에 바로 반영됩니다.</p>
+          <div class="chips" id="st-chips" data-component="new:ThemeChips"></div>
+          <div class="alert alert-ok" id="st-saved" data-component="Alert" hidden>관심 테마를 저장했습니다.</div>
+          <div class="row">
+            <span class="chip-count" id="st-count"></span>
+            <button class="btn btn-primary" data-component="Button" id="st-save">관심 테마 저장</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+  const ALL_THEMES = ['AI 반도체·HBM','반도체 소부장','2차전지·ESS','전기차·자율주행','로봇·피지컬 AI','AI 소프트웨어·데이터센터','전력기기·전력망','원전·SMR','신재생에너지·수소','방산','조선','우주항공','바이오·제약','비만치료제','사이버보안','양자컴퓨터','K-콘텐츠·엔터','게임','K-뷰티','금융·밸류업'];
+  const DATES = ['12.08','12.09','12.10','12.11','12.12','12.15','12.16'];
+
+  // Stocks by code: [name, market, prices(7 business days)]
+  const STOCKS = {
+    '053800': ['안랩','KOSDAQ',[61200,62800,64100,63500,66900,68400,71300]],
+    '150900': ['파수','KOSDAQ',[8740,8910,9230,9120,9480,9650,9830]],
+    '042510': ['라온시큐어','KOSDAQ',[2385,2410,2475,2440,2530,2505,2590]],
+    '012450': ['한화에어로스페이스','KOSPI',[912000,925000,948000,941000,967000,985000,1003000]],
+    '064350': ['현대로템','KOSPI',[187400,191200,198500,196100,203800,209300,214500]],
+    '079550': ['LIG넥스원','KOSPI',[402500,398000,411000,419500,415000,427500,433000]],
+    '000660': ['SK하이닉스','KOSPI',[312500,318000,309500,321000,327500,324000,331500]],
+    '042700': ['한미반도체','KOSPI',[128400,131900,127300,133800,136200,134700,139100]],
+    '005930': ['삼성전자','KOSPI',[168200,170100,171700,169300,172400,171700,174000]],
+    '034020': ['두산에너빌리티','KOSPI',[52300,51800,53900,55100,54600,56800,57400]],
+    '052690': ['한전기술','KOSPI',[83700,82900,81600,84200,83100,82500,81900]],
+    '009540': ['HD한국조선해양','KOSPI',[298500,302000,296500,305500,311000,308000,314500]],
+    '042660': ['한화오션','KOSPI',[84300,83100,81900,82600,80700,79800,80400]],
+    '267260': ['HD현대일렉트릭','KOSPI',[512000,526000,519000,534000,541000,538000,552000]],
+    '010120': ['LS ELECTRIC','KOSPI',[287500,284000,291500,296000,293500,299000,302500]],
+    '035420': ['NAVER','KOSPI',[214500,211000,208500,210000,206500,204000,205500]],
+  };
+
+  // Promising themes merged from the analyses of the last 7 days (12.11–12.17, no run on 12.13).
+  // days = number of analyses where it was promising; content comes from the latest one.
+  const PROMISING = [
+    { id: 'security', name: '사이버보안', days: 5, last: '12.17', count: 34, direction: 'opposite',
+      summary: '대형 통신사와 카드사의 개인정보 유출, 공공기관을 노린 랜섬웨어 공격이 잇따르면서 보안 투자 확대 기대가 커졌습니다.',
+      articles: [['통신 3사 이어 카드사까지…올해만 1,200만 명 개인정보 유출','한국경제'],['정부, 공공기관 랜섬웨어 대응 예산 2배로 늘린다','연합뉴스'],['"해킹 피해 보상 기준 마련해야"…정보보호 공시 의무화 논의','머니투데이'],['기업 보안 솔루션 수요 급증…중소 보안업체 수주 잇따라','전자신문'],['국가정보원 "북한발 해킹 시도 하루 평균 160만 건"','조선비즈']],
+      stocks: [['053800',93,'국내 백신·보안관제 1위로, 기업·공공 보안 투자 확대의 직접 수혜가 예상됩니다.'],['150900',81,'문서 보안(DRM)과 개인정보 비식별화 솔루션이 유출 사고 대응 수요와 맞닿아 있습니다.'],['042510',74,'모바일 신원인증과 생체인증 사업이 인증 강화 정책 흐름과 연결됩니다.']] },
+    { id: 'defense', name: '방산', days: 4, last: '12.17', count: 28, direction: 'direct',
+      summary: '폴란드 2차 실행계약과 중동 지대공 미사일 수출 협상 소식이 이어지며 K-방산 수주 기대가 커졌습니다.',
+      articles: [['폴란드 K2 전차 2차 실행계약 서명…9조 원 규모','연합뉴스'],['사우디, 천궁-Ⅱ 추가 도입 협상 막바지','서울경제'],['K-방산 올해 수출 25조 원 돌파 전망','매일경제'],['美 국방수권법에 동맹국 함정 정비 허용 조항 포함','한국경제']],
+      stocks: [['012450',95,'K9 자주포·레드백 장갑차 수출의 중심이며 폴란드 계약 비중이 큽니다.'],['064350',90,'K2 전차 제작사로 폴란드 2차 실행계약의 직접 당사자입니다.'],['079550',86,'천궁-Ⅱ 체계 종합업체로 중동 지대공 미사일 수출 협상과 직결됩니다.']] },
+    { id: 'hbm', name: 'AI 반도체·HBM', days: 3, last: '12.16', count: 26, direction: 'direct',
+      summary: '엔비디아 차세대 GPU 출하 일정이 앞당겨지고 HBM4 공급 계약 소식이 나오면서 메모리 업황 기대가 이어졌습니다.',
+      articles: [['엔비디아 차세대 GPU 출하 1분기로 앞당겨…HBM4 수요 급증','전자신문'],['SK하이닉스, 내년 HBM 물량 완판…추가 증설 검토','조선비즈'],['HBM 본더 수요 폭증에 장비 리드타임 9개월로','한국경제']],
+      stocks: [['000660',97,'HBM 점유율 1위로 엔비디아 공급 확대의 가장 직접적인 수혜 기업입니다.'],['042700',88,'HBM 적층용 TC 본더를 사실상 독점 공급하고 있습니다.'],['005930',79,'HBM4 퀄 테스트 통과 기대가 있으나 사업 비중이 넓어 영향이 분산됩니다.']] },
+    { id: 'nuclear', name: '원전·SMR', days: 3, last: '12.15', count: 17, direction: 'direct',
+      summary: 'AI 데이터센터 전력 수요 대책으로 SMR 실증 부지가 확정되고, 체코 원전 후속 기자재 발주가 시작됐습니다.',
+      articles: [['정부, SMR 실증 부지 경북 확정…2028년 착공','연합뉴스'],['체코 두코바니 원전 주기기 발주 본격화','서울경제'],['빅테크, 데이터센터 전력 확보 위해 원전 장기계약 잇따라','매일경제']],
+      stocks: [['034020',92,'원자로·증기발생기 등 주기기 제작사로 체코 원전과 SMR 모두에 걸쳐 있습니다.'],['052690',84,'원전 설계 전문 기업으로 SMR 실증 설계 참여가 유력합니다.']] },
+    { id: 'ship', name: '조선', days: 2, last: '12.12', count: 21, direction: 'direct',
+      summary: 'LNG 운반선 발주가 연말에 몰리고 미 해군 함정 MRO 추가 수주 소식이 나오며 조선 업황 기대가 이어졌습니다.',
+      articles: [['카타르발 LNG선 12척 연내 발주 임박','서울경제'],['美 해군 함정 MRO 두 번째 수주…"정례화 기대"','한국경제'],['신조선가 지수 사상 최고치 경신','조선비즈']],
+      stocks: [['009540',91,'국내 최대 조선 지주로 LNG선 수주 잔고 비중이 큽니다.'],['042660',87,'함정 MRO 수주 실적이 있어 미 해군 정비 물량과 직결됩니다.']] },
+    { id: 'grid', name: '전력기기·전력망', days: 1, last: '12.14', count: 15, direction: 'direct',
+      summary: '북미 데이터센터 전력망 투자가 늘면서 초고압 변압기 수출 계약이 잇따랐습니다.',
+      articles: [['초고압 변압기 북미 수출 3년치 물량 확보','전자신문'],['정부, 서해안 HVDC 송전망 조기 착공 결정','연합뉴스']],
+      stocks: [['267260',94,'북미 초고압 변압기 수출 비중이 가장 큰 기업입니다.'],['010120',82,'배전반·전력기기 수요 증가의 수혜가 예상됩니다.']] },
+  ];
+
+  // Dummy closes for stocks outside the promising themes: 7 business days from base drifting by pct.
+  const mk = (base, pct) => [0, .2, .1, .45, .4, .75, 1].map((k, i) => {
+    const v = base * (1 + pct * k + (i % 2 ? .004 : -.003));
+    const tick = v >= 200000 ? 500 : v >= 50000 ? 100 : v >= 20000 ? 50 : v >= 5000 ? 10 : 5;
+    return Math.round(v / tick) * tick;
+  });
+  Object.assign(STOCKS, {
+    '373220': ['LG에너지솔루션','KOSPI',mk(366000,-.031)], '207940': ['삼성바이오로직스','KOSPI',mk(1052000,.012)],
+    '005380': ['현대차','KOSPI',mk(214000,.024)], '000270': ['기아','KOSPI',mk(98300,.018)],
+    '068270': ['셀트리온','KOSPI',mk(181200,-.014)], '105560': ['KB금융','KOSPI',mk(112400,.036)],
+    '055550': ['신한지주','KOSPI',mk(61800,.028)], '006400': ['삼성SDI','KOSPI',mk(248500,-.042)],
+    '035720': ['카카오','KOSPI',mk(41250,-.012)], '010140': ['삼성중공업','KOSPI',mk(14890,.051)],
+    '047810': ['한국항공우주','KOSPI',mk(78900,.031)], '259960': ['크래프톤','KOSPI',mk(342500,.009)],
+    '097950': ['CJ제일제당','KOSPI',mk(251000,-.008)], '090430': ['아모레퍼시픽','KOSPI',mk(128700,.044)],
+    '247540': ['에코프로비엠','KOSDAQ',mk(104300,-.057)], '051600': ['한전KPS','KOSPI',mk(41850,.009)],
+    '298040': ['효성중공업','KOSPI',mk(498000,.038)], '036570': ['엔씨소프트','KOSPI',mk(187600,-.021)],
+    '271560': ['오리온','KOSPI',mk(102800,.006)], '139480': ['이마트','KOSPI',mk(71400,-.017)],
+    '272210': ['한화시스템','KOSPI',mk(27350,.064)], '403870': ['HPSP','KOSDAQ',mk(26400,.047)],
+    '208350': ['지란지교시큐리티','KOSDAQ',[3415,3390,3460,3505,3480,3550,3620]],
+  });
+  // Theme stocks: representative stocks fixed per theme in the theme list, whether or not the theme is promising.
+  const THEME_STOCKS = {
+    'AI 반도체·HBM': ['000660','042700','005930','403870'], '2차전지·ESS': ['373220','006400','247540'],
+    '전기차·자율주행': ['005380','000270'], 'AI 소프트웨어·데이터센터': ['035420','035720'],
+    '전력기기·전력망': ['267260','010120','298040'], '원전·SMR': ['034020','052690','051600'],
+    '방산': ['012450','064350','079550','047810','272210'], '조선': ['009540','042660','010140'],
+    '우주항공': ['047810','272210','012450'], '바이오·제약': ['207940','068270'], '사이버보안': ['053800','150900','042510','208350'],
+    '게임': ['259960','036570'], 'K-뷰티': ['090430'], '금융·밸류업': ['105560','055550'],
+  };
+  // Market-cap order for the full list (dummy); the real list has every listed stock.
+  const ALL_ORDER = ['005930','000660','373220','207940','005380','012450','000270','068270','105560','035420','034020','055550','009540','006400','267260','042660','035720','064350','079550','010140','047810','259960','010120','097950','090430','247540','052690','051600','042700','298040','036570','271560','139480','272210','403870','053800','150900','208350','042510'];
+  let searchQ = '', searchMarket = '전체', searchShowAll = false;
+
+  let interests = ['방산','2차전지·ESS','AI 반도체·HBM','바이오·제약'];
+  const DEFAULT_WATCH = ['012450','000660','035420'];
+  let watched = [...DEFAULT_WATCH];
+  let noAnalysis = false;
+  let currentTheme = 'defense', currentStock = '064350', stockFrom = 'theme';
+  const collapsed = { interest: false, promising: false };
+  let showAllPromising = false;
+  const LONG_DATES = ['12월 8일','12월 9일','12월 10일','12월 11일','12월 12일','12월 15일','12월 16일'];
+
+  const won = n => n.toLocaleString('ko-KR');
+  const sortRule = (a, b) => b.days - a.days || b.count - a.count;
+  const cls = (a, b) => b >= a ? 'rise' : 'fall';
+  const chgText = (a, b) => { const d = b - a, c = d / a * 100; return `${d > 0 ? '+' : ''}${won(d)}원 (${c > 0 ? '+' : ''}${c.toFixed(2)}%)`; };
+  const pctText = p => { const c = (p.at(-1) - p[0]) / p[0] * 100; return `${c > 0 ? '+' : ''}${c.toFixed(2)}%`; };
+  const dirLabel = d => d === 'opposite' ? '반대편 수혜' : '직접 수혜';
+  const dirBadge = d => `<span class="badge ${d === 'opposite' ? 'badge-opposite' : 'badge-direct'}" data-component="Badge">${dirLabel(d)}</span>`;
+  const visible = () => noAnalysis ? [] : PROMISING;
+  // Analysis period of a target date: 7 days before 0:00 to just before the target date.
+  function periodOf(last) {
+    const [m, d] = last.split('.').map(Number);
+    const f = dt => `${dt.getFullYear()}.${String(dt.getMonth() + 1).padStart(2, '0')}.${String(dt.getDate()).padStart(2, '0')}`;
+    return `${f(new Date(2026, m - 1, d - 7))}–${f(new Date(2026, m - 1, d - 1))}`;
+  }
+  function groups() {
+    const list = visible();
+    const mine = interests.map(n => list.find(t => t.name === n) || { name: n, missing: true })
+      .sort((a, b) => (!!a.missing - !!b.missing) || (!a.missing && sortRule(a, b)) || 0);
+    const rest = list.filter(t => !interests.includes(t.name)).sort(sortRule);
+    return { mine, rest };
+  }
+
+  // Smooth line chart with no axes; hovering moves a crosshair and rewrites the
+  // price readout of the enclosing [data-chart-root] to the hovered day.
+  function lineChart(prices, h) {
+    const w = 300, pad = 6, min = Math.min(...prices), max = Math.max(...prices);
+    // Round price ticks (1·2·5 steps) so the y-axis reads as whole amounts.
+    const raw = Math.max(max - min, max * 0.01) / 3, mag = 10 ** Math.floor(Math.log10(raw));
+    const step = [1, 2, 2.5, 5, 10].map(k => k * mag).find(v => v >= raw);
+    const lo = Math.floor(min / step) * step, hi = Math.ceil(max / step) * step;
+    const ticks = []; for (let v = lo; v <= hi + step / 2; v += step) ticks.push(v);
+    const yOf = v => pad + (h - pad * 2) * (1 - (v - lo) / (hi - lo));
+    const xs = prices.map((_, i) => pad + (i * (w - pad * 2)) / (prices.length - 1));
+    const ys = prices.map(yOf);
+    let d = `M${xs[0].toFixed(1)},${ys[0].toFixed(1)}`;
+    for (let i = 0; i < prices.length - 1; i++) {
+      const i0 = Math.max(i - 1, 0), i3 = Math.min(i + 2, prices.length - 1), t = 0.18;
+      d += ` C${(xs[i] + (xs[i + 1] - xs[i0]) * t).toFixed(1)},${(ys[i] + (ys[i + 1] - ys[i0]) * t).toFixed(1)} ${(xs[i + 1] - (xs[i3] - xs[i]) * t).toFixed(1)},${(ys[i + 1] - (ys[i3] - ys[i]) * t).toFixed(1)} ${xs[i + 1].toFixed(1)},${ys[i + 1].toFixed(1)}`;
+    }
+    const color = prices.at(-1) >= prices[0] ? 'var(--rise)' : 'var(--fall)';
+    return `<div class="lc-box"><div class="lc" data-component="new:PriceChart" data-xs="${xs.map(x => (x / w * 100).toFixed(2))}" data-ys="${ys.map(y => (y / h * 100).toFixed(2))}" data-prices="${prices}">
+      <svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" style="height:${h}px" role="img" aria-label="최근 7영업일 종가 흐름. 마우스를 올리면 그날 종가가 보입니다.">
+        ${ticks.map(v => `<line x1="0" x2="${w}" y1="${yOf(v).toFixed(1)}" y2="${yOf(v).toFixed(1)}" stroke="var(--border)" vector-effect="non-scaling-stroke"/>`).join('')}
+        <line x1="${pad}" x2="${w - pad}" y1="${ys[0].toFixed(1)}" y2="${ys[0].toFixed(1)}" stroke="var(--muted-foreground)" stroke-opacity=".45" stroke-dasharray="2 4" vector-effect="non-scaling-stroke"/>
+        <path d="${d}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+      </svg><div class="vline" hidden></div><div class="dot" hidden style="background:${color}"></div></div>
+      <div class="ly" style="height:${h}px" aria-hidden="true">${ticks.map(v => `<span style="top:${(yOf(v) / h * 100).toFixed(2)}%">${won(v)}</span>`).join('')}</div>
+      <div class="lc-axis"><span>${LONG_DATES[0]}</span><span>${LONG_DATES.at(-1)}</span></div></div>`;
+  }
+  function bindCharts(root) {
+    root.querySelectorAll('.lc').forEach(lc => {
+      const xs = lc.dataset.xs.split(',').map(Number), ys = lc.dataset.ys.split(',').map(Number), prices = lc.dataset.prices.split(',').map(Number);
+      const host = lc.closest('[data-chart-root]');
+      const price = host.querySelector('.js-price'), chg = host.querySelector('.js-chg'), when = host.querySelector('.js-when');
+      const rest = [price.textContent, chg.textContent, chg.className, when.textContent];
+      const [vline, dot] = [lc.querySelector('.vline'), lc.querySelector('.dot')];
+      const show = x => {
+        const r = lc.getBoundingClientRect(), p = (x - r.left) / r.width * 100;
+        let i = 0; xs.forEach((v, k) => { if (Math.abs(v - p) < Math.abs(xs[i] - p)) i = k; });
+        vline.hidden = dot.hidden = false; vline.style.left = dot.style.left = xs[i] + '%'; dot.style.top = ys[i] + '%';
+        price.textContent = won(prices[i]) + '원';
+        chg.textContent = i ? chgText(prices[0], prices[i]) : '기준일';
+        chg.className = 'js-chg chg num ' + (i ? cls(prices[0], prices[i]) : 'muted');
+        when.textContent = i ? `${LONG_DATES[i]} 종가 · ${LONG_DATES[0]} 대비` : `${LONG_DATES[0]} 종가`;
+      };
+      lc.onpointermove = e => show(e.clientX);
+      lc.onpointerdown = e => show(e.clientX);
+      lc.onpointerleave = () => { vline.hidden = dot.hidden = true; [price.textContent, chg.textContent, chg.className, when.textContent] = rest; };
+    });
+  }
+
+  const themeRow = (t, rank) => t.missing
+    ? `<li><button class="rowb" disabled><span class="rk">–</span><span class="nm">${t.name}</span><span></span><span class="sb">지난 7일 유망 테마 아님</span></button></li>`
+    : `<li><button class="rowb" data-theme="${t.id}"><span class="rk">${rank}</span><span class="nm">${t.name}</span><span class="rt">${t.count}건</span><span class="sb">7일 중 ${t.days}일 · 마지막 ${t.last} · ${dirLabel(t.direction)}</span></button></li>`;
+  // Themes of a stock from the theme stock dictionary; promising ones first.
+  function themesOf(code) {
+    const names = ALL_THEMES.filter(n => (THEME_STOCKS[n] || []).includes(code));
+    const prom = n => visible().find(t => t.name === n);
+    return names.sort((a, b) => (!!prom(b) - !!prom(a)) || (prom(a) && prom(b) ? sortRule(prom(a), prom(b)) : 0));
+  }
+  function themeTag(code) {
+    const names = themesOf(code);
+    if (!names.length) return '<span class="ttag none">테마 없음</span>';
+    const hot = visible().some(t => t.name === names[0]);
+    const more = names.length > 1 ? ` 외 ${names.length - 1}` : '';
+    return `<span class="ttag ${hot ? '' : 'plain'}" title="${names.join(', ')}">${names[0]}${hot || more ? `<small>${hot ? '유망' : ''}${hot && more ? ' ·' : ''}${more}</small>` : ''}</span>`;
+  }
+  const hl = (text, q) => { if (!q) return text; const i = text.toLowerCase().indexOf(q.toLowerCase()); return i < 0 ? text : `${text.slice(0, i)}<mark>${text.slice(i, i + q.length)}</mark>${text.slice(i + q.length)}`; };
+  const stockRow = (code, extra = '', failed = false, inWatch = false, q = '') => {
+    const [n, m, p] = STOCKS[code];
+    return `<li><button class="rowb ${inWatch ? 'wt' : 'nor'}" data-stock="${code}">${inWatch ? themeTag(code) : ''}<span class="nm">${hl(n, q)}${extra}</span>
+      <span class="rt">${failed ? '<span class="muted" style="font:400 13px var(--font)">시세를 불러오지 못했습니다</span>' : won(p.at(-1)) + '원'}</span>
+      <span class="sb">${hl(code, /^\d+$/.test(q) ? q : '')} · ${m}${!inWatch && watched.includes(code) ? ' · ♥ 지켜보는 중' : ''}</span>
+      <span class="rs ${failed ? '' : cls(p[0], p.at(-1))}">${failed ? '' : chgText(p[0], p.at(-1))}</span></button></li>`;
+  };
+  const toggleHead = (key, title, sub, extra = '') => `<div class="phead">
+      <button class="toggle" data-collapse="${key}" aria-expanded="${!collapsed[key]}"><h2 class="ptitle">${title} <small>${sub}</small></h2><span class="chev">▼</span></button>${extra}</div>`;
+
+  function wireLinks(root) {
+    root.querySelectorAll('[data-theme]').forEach(b => b.onclick = () => { currentTheme = b.dataset.theme; location.hash = 'theme'; });
+    root.querySelectorAll('[data-stock]').forEach(b => b.onclick = () => { currentStock = b.dataset.stock; stockFrom = prototypeShell.getScreen(); location.hash = 'stock'; });
+  }
+
+  function renderHome() {
+    const col = document.getElementById('home-col');
+    const { mine, rest } = groups();
+    let r = 0;
+    const shown = showAllPromising ? rest : rest.slice(0, 3);
+    col.innerHTML = `
+      <a class="search-entry" href="#search" data-component="InputGroup"><span aria-hidden="true">🔍</span>종목 이름이나 코드로 검색</a>
+      <section class="panel" data-component="new:WatchList">
+        <div class="phead static"><h2 class="ptitle">지켜보는 종목 <small>${watched.length ? `${watched.length}개 · 최근 7영업일` : ''}</small></h2></div>
+        ${watched.length ? `<ul class="rows">${watched.map(c => stockRow(c, '', false, true)).join('')}</ul>`
+          : '<p class="soft-empty">아직 지켜보는 종목이 없습니다. 테마의 관련 종목이나 종목 검색에서 ‘♡ 지켜보기’를 누르면 여기에 모입니다.</p>'}
+      </section>
+      <section class="panel" data-component="Collapsible">
+        ${toggleHead('interest', '관심 테마', `${mine.length}개`, '<a class="link-sm" href="#settings">편집</a>')}
+        <div ${collapsed.interest ? 'hidden' : ''}><ul class="rows">${mine.map(t => themeRow(t, t.missing ? 0 : ++r)).join('')}</ul></div>
+      </section>
+      <section class="panel" data-component="Collapsible">
+        ${toggleHead('promising', '지난 7일 유망 테마', rest.length ? '유망 일수 순' : '')}
+        <div ${collapsed.promising ? 'hidden' : ''}>
+          ${rest.length ? `<ul class="rows">${shown.map((t, i) => themeRow(t, i + 1)).join('')}</ul>
+            ${rest.length > 3 ? `<button class="more-btn" data-more>${showAllPromising ? '접기' : `${rest.length - 3}개 더 보기`}</button>` : ''}`
+            : `<p class="soft-empty">${noAnalysis ? '지난 7일 동안 저장된 분석이 없습니다. 뉴스 분석이 저장되면 유망 테마가 나타납니다.' : '관심 테마 말고는 지난 7일 유망 테마가 없습니다.'}</p>`}
+        </div>
+      </section>
+      <p class="notice">투자 권유가 아닌 참고 정보입니다. 매수 결정은 직접 판단해 주세요.</p>`;
+    col.querySelectorAll('[data-collapse]').forEach(b => b.onclick = () => { collapsed[b.dataset.collapse] = !collapsed[b.dataset.collapse]; renderHome(); });
+    col.querySelectorAll('[data-more]').forEach(b => b.onclick = () => { showAllPromising = !showAllPromising; renderHome(); });
+    wireLinks(col);
+  }
+
+  function renderTheme(failed) {
+    const col = document.getElementById('theme-col');
+    const t = visible().find(t => t.id === currentTheme) || PROMISING[0];
+    const stocks = [...t.stocks].sort((a, b) => b[1] - a[1]);
+    col.innerHTML = `
+      <a class="back-btn" href="#home">← 홈</a>
+      <section class="panel" data-component="new:ThemeSummary">
+        <h1 class="big-title">${t.name}</h1>
+        <div class="badges"><span class="badge badge-count" data-component="Badge">언급 ${t.count}건</span>${dirBadge(t.direction)}<span class="badge badge-direct">7일 중 ${t.days}일 유망</span></div>
+        <p class="summary">${t.summary}</p>
+        <span class="pd">${t.last} 분석 · ${periodOf(t.last)} 뉴스 기준</span>
+      </section>
+      <section class="panel" data-component="new:RelatedStocks">
+        <div class="phead static"><h2 class="ptitle">관련 종목 <small>${stocks.length}개 · 관련도 순 · 등락은 최근 7영업일 · 2026.12.16 종가</small></h2></div>
+        <ul class="rows">${stocks.map(([c, rel], i) => stockRow(c, ` <span class="relchip">관련도 ${rel}</span>`, failed && i === 1)).join('')}</ul>
+      </section>
+      <section class="panel" data-component="new:EvidenceArticles">
+        <div class="phead static"><h2 class="ptitle">근거 기사 <small>${t.articles.length}건</small></h2></div>
+        <ul class="alist">${t.articles.map(([a, p], j) => `<li ${j >= 3 ? 'data-extra hidden' : ''}><a href="https://news.google.com/" target="_blank" rel="noopener"><span class="at">${a}</span><span class="ap">${p}</span></a></li>`).join('')}</ul>
+        ${t.articles.length > 3 ? `<button class="more-btn" data-amore>근거 기사 ${t.articles.length}건 모두 보기</button>` : ''}
+      </section>
+      <p class="notice">투자 권유가 아닌 참고 정보입니다. 관련도는 뉴스와 사업 내용을 바탕으로 한 판단입니다.</p>`;
+    col.querySelectorAll('[data-amore]').forEach(btn => { const label = btn.textContent; btn.onclick = () => {
+      const open = btn.dataset.open === '1';
+      col.querySelectorAll('[data-extra]').forEach(li => li.hidden = open);
+      btn.dataset.open = open ? '0' : '1'; btn.textContent = open ? label : '접기';
+    }; });
+    wireLinks(col);
+  }
+
+  function renderStock(state) {
+    const col = document.getElementById('stock-col');
+    const [n, m, p] = STOCKS[currentStock];
+    const on = watched.includes(currentStock);
+    const fromTheme = stockFrom === 'theme' ? visible().find(t => t.id === currentTheme) : null;
+    const back = fromTheme ? ['theme', fromTheme.name] : stockFrom === 'search' ? ['search', '종목 검색'] : ['home', '홈'];
+    const names = themesOf(currentStock);
+    const chart = state === '시세 불러오는 중'
+      ? `<div class="skeleton" data-component="Skeleton" style="height:40px;width:60%;margin-top:12px" aria-label="시세를 불러오는 중"></div><div class="skeleton" data-component="Skeleton" style="height:200px;margin-top:12px"></div>`
+      : state === '시세 실패'
+        ? `<div class="chart-msg" data-component="Alert">시세를 불러오지 못했습니다</div>`
+        : `<div class="price"><span class="js-price bigp num">${won(p.at(-1))}원</span><span class="js-chg chg num ${cls(p[0], p.at(-1))}">${chgText(p[0], p.at(-1))}</span><span class="js-when when">최근 7영업일 · 2026.12.16 종가까지</span></div>${lineChart(p, 200)}`;
+    col.innerHTML = `
+      <a class="back-btn" href="#${back[0]}">← ${back[1]}</a>
+      <section class="panel" data-chart-root data-component="new:StockOverview">
+        <div class="shead"><div><h1 class="big-title" style="font-size:24px">${n}</h1><span class="code">${currentStock} · ${m}</span></div>
+          <button class="heart" data-component="Button" aria-pressed="${on}" data-watch>${on ? '♥ 지켜보는 중' : '♡ 지켜보기'}</button></div>
+        ${chart}
+      </section>
+      <section class="panel" data-component="new:StockThemes">
+        <div class="phead static"><h2 class="ptitle">테마 <small>${names.length ? `${names.length}개` : ''}</small></h2></div>
+        ${names.length ? names.map(name => {
+          const t = visible().find(t => t.name === name), s = t && t.stocks.find(s => s[0] === currentStock);
+          return `<div class="th-item"><div class="rh">${t ? `<a href="#theme" data-theme="${t.id}">${name}</a>` : name}
+            ${s ? `<span class="relchip">관련도 ${s[1]}</span>` : ''}<span class="st">${t ? `지난 7일 유망 · 7일 중 ${t.days}일` : '지난 7일 유망 테마 아님'}</span></div>
+            ${s ? `<p>${s[2]}</p>` : t ? '<p>이번 분석의 관련 종목에는 들지 않았습니다.</p>' : ''}</div>`; }).join('')
+          : '<p class="soft-empty">테마 목록의 어느 테마에도 속하지 않는 종목입니다. 지켜보기는 그대로 할 수 있습니다.</p>'}
+      </section>
+      <p class="notice">투자 권유가 아닌 참고 정보입니다. 시세는 하루 늦게 반영됩니다.</p>`;
+    wireLinks(col);
+    col.querySelector('[data-watch]').onclick = () => {
+      watched = watched.includes(currentStock) ? watched.filter(c => c !== currentStock) : [...watched, currentStock];
+      renderStock(prototypeShell.getState());
+    };
+    bindCharts(col);
+  }
+
+  function renderSearch() {
+    const box = document.getElementById('search-results');
+    const q = searchQ.trim();
+    const pool = ALL_ORDER.filter(c => searchMarket === '전체' || STOCKS[c][1] === searchMarket);
+    const hits = q ? pool.filter(c => STOCKS[c][0].toLowerCase().includes(q.toLowerCase()) || c.startsWith(q)) : pool;
+    const shown = q || searchShowAll ? hits : hits.slice(0, 12);
+    const row = c => `<li class="srow">${stockRow(c, '', false, true, q).replace(/^<li>|<\/li>$/g, '')}
+      <button class="hbtn" data-add="${c}" aria-pressed="${watched.includes(c)}" aria-label="${STOCKS[c][0]} ${watched.includes(c) ? '지켜보기 해제' : '지켜보기'}">${watched.includes(c) ? '♥' : '♡'}</button></li>`;
+    box.innerHTML = `
+      <div class="phead static"><h2 class="ptitle">${q ? `검색 결과 <small>${hits.length}개</small>` : `전체 종목 <small>시가총액 순 · 2,768개 · 2026.12.16 종가</small>`}</h2></div>
+      <div class="mchips" role="group" aria-label="시장">${['전체', 'KOSPI', 'KOSDAQ'].map(mk => `<button class="mchip" data-market="${mk}" aria-pressed="${mk === searchMarket}">${mk}</button>`).join('')}</div>
+      ${hits.length ? `<ul class="rows">${shown.map(row).join('')}</ul>
+        ${!q && !searchShowAll && hits.length > 12 ? '<button class="more-btn" data-smore>더 보기</button>' : ''}`
+        : `<p class="soft-empty">‘${q}’에 맞는 종목이 없습니다. 종목 이름이나 6자리 코드를 확인해 주세요.</p>`}`;
+    box.querySelectorAll('[data-market]').forEach(b => b.onclick = () => { searchMarket = b.dataset.market; renderSearch(); });
+    box.querySelectorAll('[data-smore]').forEach(b => b.onclick = () => { searchShowAll = true; renderSearch(); });
+    box.querySelectorAll('[data-add]').forEach(b => b.onclick = () => {
+      const c = b.dataset.add; watched = watched.includes(c) ? watched.filter(x => x !== c) : [...watched, c]; renderSearch();
+    });
+    wireLinks(box);
+    document.getElementById('search-clear').hidden = !q;
+    const empty = q && !hits.length, st = prototypeShell.getState();
+    if (empty && st !== '검색 결과 없음') prototypeShell.setState('검색 결과 없음', true);
+    if (!empty && st === '검색 결과 없음') prototypeShell.setState('Default', true);
+  }
+  const qInput = document.getElementById('search-q');
+  qInput.oninput = () => { searchQ = qInput.value; renderSearch(); };
+  document.getElementById('search-clear').onclick = e => { e.preventDefault(); searchQ = qInput.value = ''; renderSearch(); qInput.focus(); };
+
+  function chips(containerId, countId, buttonId, picked) {
+    const box = document.getElementById(containerId);
+    const update = () => {
+      const n = picked.size;
+      const c = document.getElementById(countId);
+      c.textContent = n >= 3 ? `${n}개 선택` : `${n}개 선택 · ${3 - n}개 더 골라 주세요`;
+      c.classList.toggle('ok', n >= 3);
+      document.getElementById(buttonId).disabled = n < 3;
+    };
+    box.innerHTML = ALL_THEMES.map(n => `<button type="button" class="chip" aria-pressed="${picked.has(n)}">${n}</button>`).join('');
+    box.querySelectorAll('.chip').forEach(b => b.onclick = () => {
+      const n = b.textContent;
+      picked.has(n) ? picked.delete(n) : picked.add(n);
+      b.setAttribute('aria-pressed', picked.has(n));
+      update();
+      const saved = document.getElementById('st-saved'); if (saved) saved.hidden = true;
+    });
+    update();
+  }
+
+  let stPicked;
+  window.onProtoEnter = (screen) => {
+    if (screen === 'home') enteringHome = true;
+    if (screen === 'signup') { document.getElementById('su-box').classList.remove('wide'); chips('su-chips', 'su-count', 'su-done', new Set()); }
+    if (screen === 'settings') {
+      stPicked = new Set(interests);
+      chips('st-chips', 'st-count', 'st-save', stPicked);
+      document.getElementById('st-saved').hidden = true;
+      document.getElementById('st-save').onclick = () => { interests = ALL_THEMES.filter(n => stPicked.has(n)); document.getElementById('st-saved').hidden = false; };
+    }
+  };
+
+  // Home presets reset data only when the reviewer picks one from the state
+  // selector; arriving at home keeps what was watched on other screens.
+  let enteringHome = false;
+  window.onProtoState = (screen, state, fromProduct) => {
+    if (screen === 'signup') document.getElementById('su-box').classList.toggle('wide', state === '관심 테마 선택');
+    if (screen === 'home') {
+      const reviewer = !fromProduct && !enteringHome;
+      enteringHome = false;
+      if (reviewer) {
+        noAnalysis = state === '지난 7일 분석 없음';
+        watched = state === '지켜보는 종목 없음' ? [] : [...DEFAULT_WATCH];
+      }
+      if (state === 'Default' && watched.length === 0) return prototypeShell.setState('지켜보는 종목 없음', true);
+      if (state === '지켜보는 종목 없음' && watched.length > 0) return prototypeShell.setState('Default', true);
+      renderHome();
+    }
+    if (screen === 'theme') renderTheme(state === '일부 시세 실패');
+    if (screen === 'stock') renderStock(state);
+    if (screen === 'search') {
+      if (!fromProduct) { searchQ = state === '검색 결과 없음' ? '우주정거장' : (searchQ === '우주정거장' ? '' : searchQ); qInput.value = searchQ; }
+      renderSearch();
+    }
+  };
+</script>
+
+<script>
+  const stage = document.querySelector('.sh-stage');
+  const screens = [...stage.querySelectorAll('[data-screen]')];
+  const screenSelect = document.getElementById('sh-screen');
+  const stateSelect = document.getElementById('sh-state');
+  const vpBtn = document.getElementById('sh-vp');
+  const themeCtl = document.getElementById('sh-theme');
+  const themeBtns = [...themeCtl.querySelectorAll('button')];
+  let current = null;
+  let currentStates = [];
+
+  screens.forEach(s => {
+    const option = document.createElement('option');
+    option.textContent = s.dataset.title || s.dataset.screen;
+    option.value = s.dataset.screen;
+    screenSelect.append(option);
+  });
+  screenSelect.onchange = () => show(screenSelect.value);
+
+  function show(slug) {
+    current = screens.find(s => s.dataset.screen === slug) || screens[0];
+    screens.forEach(s => s.hidden = s !== current);
+    screenSelect.value = current.dataset.screen;
+    history.replaceState(null, '', '#' + current.dataset.screen);
+    window.onProtoEnter?.(current.dataset.screen);
+    buildStates();
+    stage.scrollTop = 0; scrollTo(0, 0);
+  }
+
+  function buildStates() {
+    const declared = (current.dataset.states || '').split(',').map(x => x.trim()).filter(Boolean);
+    currentStates = ['Default', ...declared.filter(name => name !== 'Default')];
+    stateSelect.innerHTML = '';
+    currentStates.forEach(name => {
+      const option = document.createElement('option');
+      option.textContent = name;
+      option.value = name;
+      stateSelect.append(option);
+    });
+    applyState('Default');
+  }
+
+  function applyState(name, fromProduct) {
+    const active = currentStates.includes(name) ? name : 'Default';
+    current.querySelectorAll('[data-when]').forEach(el => {
+      el.hidden = !el.dataset.when.split(',').map(x => x.trim()).includes(active);
+    });
+    stateSelect.value = active;
+    window.onProtoState?.(current.dataset.screen, active, fromProduct);
+  }
+  stateSelect.onchange = () => applyState(stateSelect.value);
+
+  window.prototypeShell = {
+    showScreen: show,
+    setState: applyState,
+    getScreen: () => current?.dataset.screen,
+    getState: () => stateSelect.value
+  };
+
+  const VPS = ['full', '390', '768'];
+  let vp = VPS.find(v => document.body.classList.contains('sh-vp-' + v)) || 'full';
+  function applyVp() {
+    VPS.forEach(v => document.body.classList.toggle('sh-vp-' + v, v === vp && v !== 'full'));
+    vpBtn.textContent = 'vp: ' + vp + ' (m)';
+    vpBtn.classList.toggle('on', vp !== 'full');
+  }
+  vpBtn.onclick = () => { vp = VPS[(VPS.indexOf(vp) + 1) % VPS.length]; applyVp(); };
+  applyVp();
+
+  const hasDark = [...document.styleSheets].some(sheet => {
+    try {
+      return [...sheet.cssRules].some(rule => (rule.selectorText || '')
+        .split(',').some(part => /\.sh-theme-dark$/.test(part.trim())));
+    } catch { return false }
+  });
+  let dark = false;
+  function applyTheme() {
+    document.documentElement.classList.toggle('sh-theme-dark', dark);
+    document.body.classList.toggle('sh-theme-dark', dark);
+    themeBtns.forEach(b => b.classList.toggle('on', (b.dataset.theme === 'dark') === dark));
+  }
+  themeCtl.hidden = !hasDark;
+  themeBtns.forEach(b => b.onclick = () => { dark = b.dataset.theme === 'dark'; applyTheme(); });
+  applyTheme();
+
+  addEventListener('keydown', e => {
+    if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+    const i = screens.indexOf(current);
+    if (e.key === 'ArrowRight') show(screens[(i + 1) % screens.length].dataset.screen);
+    if (e.key === 'ArrowLeft') show(screens[(i - 1 + screens.length) % screens.length].dataset.screen);
+    if (e.key === 'm') vpBtn.click();
+    if (e.key === 't' && !themeCtl.hidden) { dark = !dark; applyTheme(); }
+  });
+
+  addEventListener('hashchange', () => show(location.hash.slice(1)));
+  show(location.hash.slice(1));
+</script>
